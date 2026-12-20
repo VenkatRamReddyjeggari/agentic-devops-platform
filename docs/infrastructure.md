@@ -40,6 +40,7 @@ Run once per account, before any environment. Local state (it creates the remote
 | `aws_dynamodb_table.lock` | `<name_prefix>-tflock`, key `LockID`, on-demand, PITR |
 | `aws_ecr_repository.app` | `orders-api`; immutable tags, scan on push, lifecycle keeps the last `ecr_keep_images` (30) |
 | `aws_iam_openid_connect_provider.github` | `token.actions.githubusercontent.com` (or looked up if `create_github_oidc_provider = false`) |
+| `aws_budgets_budget.monthly` | `<name_prefix>-monthly` cost budget (`monthly_budget_usd`, $10); emails at 50% and 100% of actual spend and 100% of forecast. Created only when `budget_alert_emails` is set |
 | `aws_iam_role.ci` | `<name_prefix>-github-ci`; trusted only for `repo:<github_repository>:ref:refs/heads/<release_branch>`; may only push/pull that ECR repository (+ `GetAuthorizationToken`) |
 
 | Input | Default |
@@ -51,8 +52,10 @@ Run once per account, before any environment. Local state (it creates the remote
 | `github_repository` | `VenkatRamReddyjeggari/agentic-devops-platform` |
 | `release_branch` | `main` |
 | `create_github_oidc_provider` | `true` |
+| `monthly_budget_usd` | `10` |
+| `budget_alert_emails` | `[]` (no budget) |
 
-Outputs: `state_bucket`, `lock_table`, `ecr_repository_url`, `ci_role_arn`.
+Outputs: `state_bucket`, `lock_table`, `ecr_repository_url`, `ci_role_arn`, `budget_name`.
 Accepted LOW findings: `AWS-0089` (bucket access logging), `AWS-0025` (lock table CMK),
 `AWS-0033` (ECR CMK).
 
@@ -77,11 +80,12 @@ Outputs: `vpc_id`, `private_subnet_ids`, `public_subnet_ids`.
 | Input | Type | Default | Description |
 |---|---|---|---|
 | `cluster_name` | string | (required) | Cluster name |
-| `cluster_version` | string | (required) | Kubernetes version (envs default `1.31`) |
+| `cluster_version` | string | (required) | Kubernetes version (dev default `1.35`) |
 | `vpc_id` | string | (required) | VPC |
 | `subnet_ids` | list(string) | (required) | Private subnets |
 | `endpoint_public_access` | bool | `false` | Expose the API publicly |
 | `endpoint_public_access_cidrs` | list(string) | `[]` | Allow-list for the public API; `0.0.0.0/0` rejected |
+| `node_ami_type` | string | `AL2023_x86_64_STANDARD` | Node AMI type; `AL2_*` rejected (no AL2 AMIs for 1.33+) |
 | `node_instance_types` | list(string) | `["t3.large"]` | Node instance types |
 | `node_capacity_type` | string | `ON_DEMAND` | `ON_DEMAND` or `SPOT` |
 | `node_min_size` / `node_max_size` / `node_desired_size` | number | 2 / 5 / 2 | Node group size |
@@ -126,7 +130,7 @@ Outputs: `table_name`, `table_arn`, `role_arn`. Accepted finding: `AWS-0025`
 |---|---|---|---|
 | `region` | `us-east-1` | `us-east-1` | |
 | `vpc_cidr` | `10.10.0.0/16` | `10.20.0.0/16` | |
-| `cluster_version` | `1.31` | `1.31` | |
+| `cluster_version` | `1.35` | `1.31` | prod is out of support: raise it before any prod apply (needs approval) |
 | `api_allowed_cidrs` | **required** | (n/a) | dev only; specific CIDRs, `0.0.0.0/0` rejected |
 | `orders_api_namespace` | `orders-api` | `orders-api` | Must match `helm -n` |
 | `orders_api_release` | `orders-api` | `orders-api` | Must match the Helm release name (dev: the Argo CD Application name) |
