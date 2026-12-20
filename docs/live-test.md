@@ -51,6 +51,27 @@ recording script.
 
 Expected plan: **4 to add** (2 tables, 1 role, 1 role policy), 0 to change, 0 to destroy.
 
+## Results
+
+**First live run, 2026-12-20: 8 of 8 passed** (us-east-1, Python 3.12, pytest 9.2,
+boto3 1.43).
+
+| Step | Outcome |
+|---|---|
+| Plan | `4 to add, 0 to change, 0 to destroy`, as expected |
+| Apply | `4 added`; tables ready in about 15 s |
+| Test | 8 passed: every allowed action works, every denied action is denied by real IAM |
+| Destroy | `4 destroyed`; nothing left running, cost about $0 |
+
+Lessons from the run:
+
+- Use a dedicated IAM user (not root) for `aws configure`; root sessions from `aws login`
+  expire and fail with confusing errors.
+- `InvalidClientTokenId` on plan means the saved access key was deleted or rotated: run
+  `aws configure --profile live-test` again with the new key.
+- When `aws configure` offers to install AWS agent skills, answer `never`; the live test
+  does not need them.
+
 ## Dry run without AWS
 
 To check the test plumbing, run the suite against a local emulator
