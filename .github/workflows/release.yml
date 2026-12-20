@@ -42,24 +42,49 @@ jobs:
       - id: meta
         run: echo "tag=${GITHUB_SHA::12}" >> "$GITHUB_OUTPUT"
 
-      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
         with:
           role-to-assume: ${{ vars.AWS_ROLE_ARN }}
           aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
 
       - id: ecr
-        uses: aws-actions/amazon-ecr-login@03f1aad4c6c7ffd436567f42f9384779290529bd # v2.1.7
+        uses: aws-actions/amazon-ecr-login@4e2d8e39d7a39068ab482ed3757ebcfbe06f5e47 # v2.2.1
 
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
-      # The repository uses immutable tags; the git SHA is unique per build.
+      - id: image
+        run: echo "ref=${{ steps.ecr.outputs.registry }}/${{ vars.ECR_REPOSITORY || 'orders-api' }}:${{ steps.meta.outputs.tag }}" >> "$GITHUB_OUTPUT"
+
+      # Build once and load it locally, so the image that is tested and scanned is
+      # byte for byte the image that gets pushed (ci.yml scans a separate build).
       - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: app
           platforms: linux/amd64
-          push: true
-          tags: ${{ steps.ecr.outputs.registry }}/${{ vars.ECR_REPOSITORY || 'orders-api' }}:${{ steps.meta.outputs.tag }}
+          load: true
+          push: false
+          tags: ${{ steps.image.outputs.ref }}
           provenance: false
+
+      - name: Smoke test the image under pod security settings
+        env:
+          SMOKE_IMAGE: ${{ steps.image.outputs.ref }}
+        run: bash scripts/smoke-test.sh
+
+      - name: Scan the image that will be pushed
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: image
+          image-ref: ${{ steps.image.outputs.ref }}
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+
+      # The repository uses immutable tags; the git SHA is unique per build.
+      - name: Push the scanned image
+        env:
+          REF: ${{ steps.image.outputs.ref }}
+        run: docker push "$REF"
 
   bump-dev:
     needs: build-push

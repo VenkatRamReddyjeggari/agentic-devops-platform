@@ -30,6 +30,8 @@
       "Bash(terraform destroy:*)",
       "Bash(kubectl delete:*)",
       "Bash(helm uninstall:*)",
+      "Bash(kubectl get secret:*)",
+      "Bash(kubectl get secrets:*)",
       "Read(./.env)",
       "Read(./.env.*)",
       "Read(**/*.pem)",
