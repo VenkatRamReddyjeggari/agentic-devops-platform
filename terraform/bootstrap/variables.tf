@@ -44,3 +44,20 @@ variable "create_github_oidc_provider" {
   type        = bool
   default     = true
 }
+
+variable "monthly_budget_usd" {
+  description = "Monthly AWS cost budget in USD; alerts at 50% and 100% of actual spend and 100% of forecast"
+  type        = number
+  default     = 10
+
+  validation {
+    condition     = var.monthly_budget_usd > 0
+    error_message = "monthly_budget_usd must be greater than 0."
+  }
+}
+
+variable "budget_alert_emails" {
+  description = "Email addresses that receive budget alerts; the budget is created only when this is non-empty"
+  type        = list(string)
+  default     = []
+}

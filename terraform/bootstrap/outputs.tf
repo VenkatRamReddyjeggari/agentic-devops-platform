@@ -17,3 +17,8 @@ output "ci_role_arn" {
   description = "IAM role GitHub Actions assumes to push images (set as the AWS_ROLE_ARN repository variable)"
   value       = aws_iam_role.ci.arn
 }
+
+output "budget_name" {
+  description = "Name of the monthly cost budget, or null when budget_alert_emails is empty"
+  value       = one(aws_budgets_budget.monthly[*].name)
+}
