@@ -37,6 +37,22 @@ blocked_patterns=(
   "git$s+(reset$s+--hard|clean$s+-[a-zA-Z]*f)"
 )
 
+# Reading secret values. `kubectl get:*` is allowed for triage, but that must not
+# include Secrets (`kubectl get secret x -o yaml` prints them base64-encoded).
+secret_patterns=(
+  "kubectl($s+[^[:space:];&|]+){0,4}$s+get$s+([^;&|[:cntrl:]]*[[:blank:],])?secrets?([[:blank:],/.;&|)]|$)"
+  "aws$s+secretsmanager$s+[^;&|[:cntrl:]]*get-secret-value"
+  "aws$s+ssm$s+[^;&|[:cntrl:]]*--with-decryption"
+)
+
+for pattern in "${secret_patterns[@]}"; do
+  if [[ "$cmd" =~ $pattern ]]; then
+    echo "BLOCKED by guard-destructive hook: '$cmd' would print secret values." >&2
+    echo "Use 'kubectl describe secret' (shows keys, not values) or ask a human to check the value." >&2
+    exit 2
+  fi
+done
+
 for pattern in "${blocked_patterns[@]}"; do
   if [[ "$cmd" =~ $pattern ]]; then
     echo "BLOCKED by guard-destructive hook: '$cmd' matches '$pattern'." >&2
