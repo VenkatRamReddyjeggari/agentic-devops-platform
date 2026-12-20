@@ -56,13 +56,30 @@ agentic DevOps in late 2026. Phase 1 (live AWS test, 8/8 passed) is done; see
 | 2 | First real cluster | EKS 1.35, AL2023 nodes, $10 budget alert, bootstrap, dev EKS + Argo CD for one afternoon, destroy | ~$1-2 |
 | 3 | See inside | `/metrics` + JSON logs, metrics-server, Prometheus/Grafana or CloudWatch, one SLO + alert | ~$1-2 per session |
 | 4 | Safe supply chain | Release only scanned images, SBOM, build attestations, Kyverno verify; PR plan with a read-only role; tflint/checkov; pin actions | $0 |
-| 5 | Agent gets eyes (read-only) | EKS MCP (read-only), Argo CD MCP, Terraform MCP; block `get secret`; `allowed-tools` on triage; command audit log | $0 |
+| 5 | Agent gets eyes (read-only) | EKS MCP with `--read-only`, Argo CD MCP, Terraform MCP; block `get secret`; `allowed-tools` on triage; command audit log | $0 |
 | 6 | Agent evals | Broken-deployment scenarios on kind (CrashLoop, missing IAM, bad probe), scored in CI | $0 |
 | 7 | Agent on call | Alert webhook starts triage and opens a PR; nightly drift-check; risk-tiered approvals | ~$0 |
 | 8 | Production grade | Karpenter or Auto Mode, Pod Identity, NetworkPolicies, Argo Rollouts canary, External Secrets, DR drill, prod promotion | session-based |
 
 Phases 4-6 need no AWS and can run in parallel with 2-3. Phase 6 (agent evals) is the
 strongest differentiator: few projects measure whether their agent finds the root cause.
+
+## Facts checked on official pages (2026-12-20)
+
+Opened with Playwright on docs.aws.amazon.com and aws.amazon.com.
+
+| Fact | Source page |
+|---|---|
+| Standard support: EKS 1.37, 1.36, 1.35. Extended support: 1.34, 1.33, 1.32. 1.31 is gone | EKS user guide, Kubernetes versions |
+| Cluster fee: $0.10/hour standard, $0.60/hour extended | EKS pricing |
+| No EKS AL2 AMIs since Nov 26, 2025; AL2023 or Bottlerocket for 1.33+, even on extended support | EKS AL2 deprecation FAQ |
+| NAT gateway (us-east-1): $0.045/hour + $0.045/GB processed | VPC pricing |
+| Budget alerts are free; first two action-enabled budgets free, then $0.10/day each | AWS Budgets pricing |
+| EKS MCP server: **all tools enabled by default**; pass `--read-only` to disable write tools; IAM splits `eks-mcp:CallReadOnlyTool` and `eks-mcp:CallPrivilegedTool` | EKS MCP tool configuration |
+| EKS Pod Identity is simpler than IRSA (no OIDC provider, one principal reused across clusters) | EKS Pod Identity |
+
+Correction to earlier research: the EKS MCP server is **not** read-only by default. Phase 5
+must start it with `--read-only` and give its role only `eks-mcp:CallReadOnlyTool`.
 
 ## Quick wins ($0, no AWS)
 
