@@ -67,7 +67,7 @@ flowchart LR
 |---|---|---|
 | **Context** | [`CLAUDE.md`](CLAUDE.md) | Repo map, build/test commands, coding standards, hard rules, definition of done |
 | **Skills** | [`.claude/skills/`](.claude/skills) | `k8s-manifest-review` (with a runnable policy checker), `terraform-module`, `incident-triage` |
-| **Subagents** | [`.claude/agents/`](.claude/agents) | `security-scanner` (read-only, Trivy/Checkov), `iac-reviewer` (blast radius + cost), `docs-writer` (cheap model) |
+| **Subagents** | [`.claude/agents/`](.claude/agents) | `security-scanner` (read-only; Trivy, plus Checkov when installed locally; CI runs Trivy only), `iac-reviewer` (blast radius + cost), `docs-writer` (cheap model) |
 | **Tools + Permissions** | [`.claude/settings.json`](.claude/settings.json) | Plan/lint/read freely; ask before push or prod edits; deny apply/destroy/delete and secret reads |
 | **MCP** | [`.mcp.json`](.mcp.json) | GitHub MCP server for PRs, issues and Actions (token from `$GITHUB_PAT`, never committed) |
 | **Hooks** | [`.claude/hooks/`](.claude/hooks) | Block destructive infra commands, require approval for prod edits, auto-format, inject live git context, audit every turn |
