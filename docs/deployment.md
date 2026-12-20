@@ -41,12 +41,14 @@ this GitHub repo.
 
 ```bash
 terraform -chdir=terraform/bootstrap init
-terraform -chdir=terraform/bootstrap plan -out=bootstrap.plan
+terraform -chdir=terraform/bootstrap plan -out=bootstrap.plan \
+  -var 'budget_alert_emails=["you@example.com"]'
 terraform -chdir=terraform/bootstrap apply bootstrap.plan
 terraform -chdir=terraform/bootstrap output
 ```
 
-If the account already has a GitHub OIDC provider, add
+`budget_alert_emails` turns on a $10/month cost budget (change it with
+`monthly_budget_usd`); alerts are free. If the account already has a GitHub OIDC provider, add
 `-var create_github_oidc_provider=false` to `plan`. This root keeps **local** state in
 `terraform/bootstrap/terraform.tfstate` (gitignored); keep that file safe.
 

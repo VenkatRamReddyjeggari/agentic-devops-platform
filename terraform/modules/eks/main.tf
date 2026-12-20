@@ -28,6 +28,7 @@ module "eks" {
 
   eks_managed_node_groups = {
     general = {
+      ami_type       = var.node_ami_type
       instance_types = var.node_instance_types
       capacity_type  = var.node_capacity_type
       min_size       = var.node_min_size

@@ -35,6 +35,17 @@ variable "endpoint_public_access_cidrs" {
   }
 }
 
+variable "node_ami_type" {
+  description = "AMI type for the managed node group; EKS publishes no AL2 AMIs for Kubernetes 1.33+, so use AL2023 or Bottlerocket"
+  type        = string
+  default     = "AL2023_x86_64_STANDARD"
+
+  validation {
+    condition     = !startswith(var.node_ami_type, "AL2_")
+    error_message = "AL2 AMIs are no longer published for EKS; use an AL2023_* or BOTTLEROCKET_* AMI type."
+  }
+}
+
 variable "node_instance_types" {
   description = "EC2 instance types for the managed node group"
   type        = list(string)
