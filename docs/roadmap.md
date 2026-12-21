@@ -24,7 +24,7 @@ agentic DevOps in late 2026. Phase 1 (live AWS test, 8/8 passed) is done; see
 |---|---|
 | Cluster version 1.31 is out of all support; node group defaults to AL2, not published for 1.33+ | `terraform/envs/dev/variables.tf`, `terraform/modules/eks/main.tf` |
 | No budget alert | none in `terraform/` |
-| No observability: no `/metrics`, JSON logs, Prometheus/CloudWatch, SLOs, alerts | `app/app.py`; prod HPA cannot scale without metrics-server |
+| ~~No observability~~ Done in Phase 3 Step A for dev: `/metrics`, JSON logs, metrics-server, kube-prometheus-stack, SLO + burn-rate alerts. Prod still lacks metrics-server | `app/app.py`, `terraform/envs/dev/monitoring.tf` |
 | Release pushes an image that was never scanned; `provenance: false`; no SBOM or signing | `.github/workflows/release.yml` |
 | No `terraform plan` on PRs (CLAUDE.md requires it), no tflint/checkov in CI | `.github/workflows/ci.yml` |
 | Agent allow-rule `kubectl get:*` also allows `kubectl get secret -o yaml` | `.claude/settings.json:12` |

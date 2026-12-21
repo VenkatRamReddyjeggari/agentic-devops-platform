@@ -43,3 +43,20 @@ podDisruptionBudget:
 
 env:
   APP_VERSION: "0.1.0"
+
+# Observability. The app always serves /metrics; these add the Prometheus Operator
+# objects (they need kube-prometheus-stack's CRDs, so they are off by default and the
+# dev cluster turns them on through Argo CD).
+metrics:
+  serviceMonitor:
+    enabled: false
+    interval: 30s
+    labels: {}
+  prometheusRule:
+    enabled: false
+    labels: {}
+    availabilityTarget: 0.995   # 99.5% of non-probe requests are not 5xx, over 30 days
+    latencyP95Seconds: 0.5
+    runbookBaseUrl: https://github.com/VenkatRamReddyjeggari/agentic-devops-platform/blob/main/docs/operations.md
+  dashboard:
+    enabled: false

@@ -24,6 +24,43 @@ kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.pas
 Argo CD polls GitHub about every 3 minutes. Self-heal reverts manual `kubectl` edits to
 orders-api: change git instead.
 
+## Monitoring (dev)
+
+Dev runs kube-prometheus-stack in namespace `monitoring` (`terraform/envs/dev/monitoring.tf`).
+No volumes, 24 h retention: data is lost on restart, which is fine for a lab.
+
+```bash
+kubectl top pods -n orders-api                                     # metrics-server
+terraform -chdir=terraform/envs/dev output -raw grafana_admin_password; echo
+kubectl port-forward -n monitoring svc/monitoring-grafana 3000:80   # http://localhost:3000, user admin
+kubectl port-forward -n monitoring svc/monitoring-kube-prometheus-prometheus 9090:9090
+```
+
+- Grafana: dashboard **orders-api** (requests, error ratio vs budget, latency, orders/min).
+- Prometheus: **Status → Targets** should show `serviceMonitor/orders-api/orders-api/0` up;
+  **Alerts** lists the rules below.
+- Raw numbers from a pod: port-forward the API (above) and `curl -s localhost:8080/metrics`.
+- Logs are one JSON object per line: `kubectl logs -n orders-api deploy/orders-api | jq 'select(.status >= 500)'`.
+  Every response carries `X-Request-ID`; search the logs for it to find one request.
+
+### SLO and alerts
+
+**SLO:** 99.5 % of requests (probes excluded) do not return 5xx, over 30 days. That leaves
+an error budget of 0.5 %, about 3.6 hours of full outage a month. Rules live in
+`charts/orders-api/templates/prometheusrule.yaml`; targets in `metrics.prometheusRule.*`.
+
+| Alert | Fires when | Severity | First checks |
+|---|---|---|---|
+| `OrdersApiErrorBudgetBurnFast` | 5xx ratio > 7.2 % over both 1 h and 5 m (budget gone in ~2 days) | critical | Logs for `DynamoDB call failed`; the 503 rows in [Troubleshooting](#troubleshooting); a recent rollout → [roll back](#roll-back) |
+| `OrdersApiErrorBudgetBurnSlow` | 5xx ratio > 3 % over both 6 h and 30 m | warning | Same as above; often throttling or one bad pod (`kubectl get pods`) |
+| `OrdersApiHighLatency` | p95 latency > 0.5 s for 10 m | warning | `kubectl top pods`, CPU limits, DynamoDB latency in CloudWatch |
+| `OrdersApiDown` | No pod scraped for 5 m | critical | `kubectl get pods,endpoints -n orders-api`; Argo CD app health |
+
+Alertmanager has no receiver yet (no Slack or PagerDuty), so alerts show only in the
+Prometheus and Alertmanager UIs. Test one: scale to zero
+(`kubectl scale deploy/orders-api -n orders-api --replicas=0`; Argo CD self-heal puts it back
+within minutes, so `OrdersApiDown` may not reach 5 m; pause auto-sync in the Argo CD UI to see it fire).
+
 ## Health
 
 ```bash
@@ -62,6 +99,8 @@ but answers order requests with 503, so watch logs for `DynamoDB call failed`.
 | `CrashLoopBackOff` | App error at start | `kubectl logs --previous` | Fix and redeploy, or roll back |
 | `OOMKilled` | Memory limit too low (2 workers + boto3) | `kubectl describe pod`, `kubectl top pod` | Raise `resources.limits.memory` |
 | Node group `CREATE_FAILED`: `not eligible for Free Tier` | The AWS account is on the Free plan, which only launches free-tier instance types | `aws autoscaling describe-scaling-activities` for the node group's ASG | Upgrade the account to the Paid plan (root user, Billing), then plan and apply again; the failed node group is replaced |
+| Prometheus target for orders-api missing | ServiceMonitor not created, or the monitoring stack isn't installed | `kubectl get servicemonitor -n orders-api`; `kubectl get pods -n monitoring` | Check `metrics.serviceMonitor.enabled` in the Argo CD app; apply Terraform with `enable_monitoring=true` |
+| Argo CD: `no matches for kind ServiceMonitor` | Monitoring CRDs not installed yet | `kubectl get crd servicemonitors.monitoring.coreos.com` | Apply Terraform (it installs the stack before the app) or set `enable_monitoring=false` |
 | Pods `Pending` | No node capacity | `kubectl describe pod`, node group size | Raise node group max, or lower requests |
 | Rollout stuck | New pods never ready | `kubectl rollout status`, readiness | Fix config, or `helm rollback` |
 
@@ -104,6 +143,7 @@ AWS pricing before relying on them.
 | NAT gateways (~$33 each + data) | 1 → ~$33 | 3 → ~$99 |
 | Nodes `t3.large` | 2 Spot → ~$40–60 | 3 On-Demand → ~$180 |
 | KMS keys (EKS secrets; state bucket, shared) | ~$2 | ~$1 |
+| Monitoring stack (runs on the same nodes) | $0 extra | not installed |
 | ECR storage (30 images kept) | <$1 | shared |
 | DynamoDB on-demand + PITR | ~$0–5 at demo volume | usage-based |
 | **Total** | **~$150–175** | **~$355+** |

@@ -76,6 +76,9 @@ Chart templates: `deployment.yaml` (Deployment), `service.yaml` (Service),
 | `autoscaling.*` | off; 2–6 at 70 % | HPA (prod: on, 3–12 at 65 %) |
 | `podDisruptionBudget.*` | off; `minAvailable: 1` | PDB (prod: on, 2) |
 | `env` | `APP_VERSION: "0.1.0"` | Extra environment variables |
+| `metrics.serviceMonitor.*` | off; `30s` | ServiceMonitor for Prometheus (needs the Prometheus Operator CRDs) |
+| `metrics.prometheusRule.*` | off; `0.995`, `0.5` s | SLO recording rules and burn-rate alerts |
+| `metrics.dashboard.enabled` | off | Grafana dashboard ConfigMap (`dashboards/orders-api.json`) |
 
 ## Coding standards
 

@@ -11,6 +11,20 @@ A small Flask service that stores orders in DynamoDB. Source: [`app/app.py`](../
 | `POST` | `/orders` | `201` + the created order | `400` invalid input, `503` storage error |
 | `GET` | `/orders` | `200` + array of orders, oldest first | `503` storage error |
 | `GET` | `/orders/<id>` | `200` + the order | `404` unknown or malformed id, `503` storage error |
+| `GET` | `/metrics` | `200` Prometheus text format | (none) |
+
+Every response has an `X-Request-ID` header: the caller's value if it sent one, else a new id.
+
+### Metrics
+
+| Metric | Type | Labels |
+|---|---|---|
+| `http_requests_total` | counter | `method`, `route` (the URL rule, e.g. `/orders/<order_id>`, so ids don't explode the label), `status` |
+| `http_request_duration_seconds` | histogram (5 ms – 5 s) | `method`, `route` |
+| `orders_created_total` | counter | (none) |
+
+`/metrics` itself is not counted. Under gunicorn the values are summed over all workers
+(prometheus_client multiprocess mode, set up in `app/gunicorn.conf.py`).
 
 ### Order object
 
@@ -65,6 +79,9 @@ Non-UUID ids (for example `/orders/1`) return `404` without calling DynamoDB.
 | `AWS_REGION` | in EKS: injected by IRSA | Region of the table. The chart sets it only if `ordersTable.region` is set. |
 | `AWS_ENDPOINT_URL` | no | Point boto3 at DynamoDB Local for laptop runs. |
 | `APP_VERSION` | no | Reported by `/readyz`; the chart sets it from `env.APP_VERSION`. |
+| `LOG_FORMAT` | no | `json` (default) or `text` for local reading. |
+| `LOG_LEVEL` | no | Default `INFO`. |
+| `PROMETHEUS_MULTIPROC_DIR` | no | Set by `gunicorn.conf.py` to `/tmp/prometheus-metrics`; leave it alone. |
 | `PORT` | no | Port for `python app.py` (default 8080). The container always listens on 8080. |
 
 Credentials come from boto3's default chain: IRSA in EKS, your AWS profile locally.
@@ -82,10 +99,13 @@ Credentials come from boto3's default chain: IRSA in EKS, your AWS profile local
   logged with the message `DynamoDB call failed`.
 - **Server:** gunicorn, 2 workers × 4 threads, `--worker-tmp-dir /tmp` (the root
   filesystem is read-only). Workers are stateless.
+- **Logs:** one JSON object per line on stdout (`ts`, `level`, `logger`, `msg`, plus fields).
+  Each request logs `request_id`, `method`, `path`, `route`, `status`, `duration_ms`;
+  `/healthz` and `/readyz` are not logged, to keep probe noise out.
 
 ## Tests
 
-[`app/test_app.py`](../app/test_app.py) runs 19 tests against a mocked DynamoDB
+[`app/test_app.py`](../app/test_app.py) runs 27 tests against a mocked DynamoDB
 ([moto](https://github.com/getmoto/moto)), so no AWS account is needed. They cover
 health and readiness, create/get/list, persistence across a store restart, ordering,
 validation, 404s, storage errors (503) and concurrent creates.

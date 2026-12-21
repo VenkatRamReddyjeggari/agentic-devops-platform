@@ -27,3 +27,14 @@ output "argocd_password_command" {
   description = "Print the initial Argo CD admin password"
   value       = "kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d"
 }
+
+output "grafana_admin_password" {
+  description = "Grafana admin password (user: admin); read it with terraform output -raw grafana_admin_password"
+  value       = var.enable_monitoring ? random_password.grafana_admin[0].result : null
+  sensitive   = true
+}
+
+output "grafana_ui_command" {
+  description = "Open Grafana on http://localhost:3000 (user admin)"
+  value       = "kubectl port-forward -n monitoring svc/monitoring-grafana 3000:80"
+}

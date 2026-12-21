@@ -81,6 +81,12 @@ variable "node_desired_size" {
   default     = 2
 }
 
+variable "enable_metrics_server" {
+  description = "Install the metrics-server EKS add-on (kubectl top, HPA)"
+  type        = bool
+  default     = false
+}
+
 variable "tags" {
   description = "Extra tags merged onto every resource"
   type        = map(string)

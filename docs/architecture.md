@@ -42,12 +42,13 @@ flowchart TB
 | Component | Where | Purpose |
 |---|---|---|
 | VPC | `terraform/modules/vpc` | 3 private subnets (`/20`) for nodes, 3 public subnets (`/24`) for NAT and load balancers. Subnets are tagged for the AWS Load Balancer Controller. |
-| EKS | `terraform/modules/eks` | Managed control plane, one managed node group, IRSA enabled, Kubernetes secrets encrypted with KMS, core add-ons (CoreDNS, kube-proxy, VPC CNI, Pod Identity Agent). |
+| EKS | `terraform/modules/eks` | Managed control plane, one managed node group, IRSA enabled, Kubernetes secrets encrypted with KMS, core add-ons (CoreDNS, kube-proxy, VPC CNI, Pod Identity Agent; metrics-server when `enable_metrics_server`, on in dev). |
 | Bootstrap | `terraform/bootstrap` | Once per account: KMS-encrypted state bucket, lock table, ECR repository, GitHub OIDC provider and the CI role that may only push images. |
 | Argo CD | `terraform/envs/dev/argocd.tf` | Installed by Terraform (Helm); a two-source Application renders `charts/orders-api` with dev values, both from the `env/dev` branch (release copies the chart there with each tag; Argo CD rejects two revisions of one repo), with automated prune and self-heal. |
+| Monitoring | `terraform/envs/dev/monitoring.tf` | kube-prometheus-stack (Prometheus Operator, Prometheus, Alertmanager, Grafana) in dev, ClusterIP only. Picks up ServiceMonitors, rules and dashboards from every namespace. |
 | Orders table | `terraform/modules/orders-table` | DynamoDB table (on-demand, point-in-time recovery, deletion protection, encrypted) and the IRSA role orders-api assumes. |
 | orders-api | `app/` | Flask app served by gunicorn (2 workers × 4 threads), non-root, read-only root filesystem. |
-| Helm chart | `charts/orders-api` | Deployment, Service, ServiceAccount, optional HPA and PodDisruptionBudget. |
+| Helm chart | `charts/orders-api` | Deployment, Service, ServiceAccount, optional HPA and PodDisruptionBudget; optional ServiceMonitor, SLO PrometheusRule and Grafana dashboard (`metrics.*`). |
 | CI | `.github/workflows/ci.yml` | 6 jobs on every PR and on pushes to `main`. |
 | Release | `.github/workflows/release.yml` | On merges touching `app/`: test, build, push to ECR via OIDC, commit the new tag to `orders-api/values-dev.yaml` on the `env/dev` branch. |
 | PR assistant | `.github/workflows/claude.yml` | `@claude` in a PR or issue comment runs Claude Code in Actions with the same config. |

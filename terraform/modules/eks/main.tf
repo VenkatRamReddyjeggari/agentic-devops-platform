@@ -19,12 +19,16 @@ module "eks" {
   # Envelope-encrypt Kubernetes secrets with a module-managed KMS key
   cluster_encryption_config = { resources = ["secrets"] }
 
-  cluster_addons = {
-    coredns                = {}
-    kube-proxy             = {}
-    vpc-cni                = {}
-    eks-pod-identity-agent = {}
-  }
+  cluster_addons = merge(
+    {
+      coredns                = {}
+      kube-proxy             = {}
+      vpc-cni                = {}
+      eks-pod-identity-agent = {}
+    },
+    # EKS community add-on: powers `kubectl top` and the HorizontalPodAutoscaler.
+    var.enable_metrics_server ? { metrics-server = {} } : {},
+  )
 
   eks_managed_node_groups = {
     general = {

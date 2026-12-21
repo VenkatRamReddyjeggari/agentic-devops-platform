@@ -1,0 +1,4 @@
+# app/ modules import each other by bare name (gunicorn runs from app/), so treat
+# them as first-party wherever ruff is run from.
+[lint.isort]
+known-first-party = ["app", "logjson"]
