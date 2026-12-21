@@ -30,6 +30,20 @@ module "eks" {
     var.enable_metrics_server ? { metrics-server = {} } : {},
   )
 
+  # The EKS metrics-server add-on listens on 10251; the upstream module only opens
+  # 4443 (the Helm chart's port), so the API server could not reach it
+  # (APIService v1beta1.metrics.k8s.io: FailedDiscoveryCheck).
+  node_security_group_additional_rules = var.enable_metrics_server ? {
+    ingress_cluster_10251_metrics_server = {
+      description                   = "Cluster API to metrics-server 10251/tcp"
+      protocol                      = "tcp"
+      from_port                     = 10251
+      to_port                       = 10251
+      type                          = "ingress"
+      source_cluster_security_group = true
+    }
+  } : {}
+
   eks_managed_node_groups = {
     general = {
       ami_type       = var.node_ami_type
