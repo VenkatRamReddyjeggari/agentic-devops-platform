@@ -56,7 +56,7 @@ but answers order requests with 503, so watch logs for `DynamoDB call failed`.
 | `ImagePullBackOff` | Wrong tag, image built for arm64, or ECR permissions | `kubectl describe pod` events | Re-run **release**; check the tag exists in ECR |
 | Argo CD app `OutOfSync` / `Unknown` | Repo unreachable, bad chart change | `kubectl describe application orders-api -n argocd` | Fix the chart in git; check `gitops_repo_url` / `gitops_revision` |
 | release workflow skipped | `AWS_ROLE_ARN` variable not set | Actions run log | Set the repository variables |
-| release fails at AWS credentials | Role trust doesn't match repo/branch, or OIDC provider missing | Step log (`Not authorized to perform sts:AssumeRoleWithWebIdentity`) | Check `github_repository` / `release_branch` in bootstrap |
+| release fails at AWS credentials | Role trust doesn't match repo/branch, or OIDC provider missing | Step log (`Not authorized to perform sts:AssumeRoleWithWebIdentity`) | Check `github_repository` / `release_branch` in bootstrap. Compare the `userName` of the failed `AssumeRoleWithWebIdentity` event in CloudTrail with the role trust; if it has `@<id>` parts, set `github_owner_id` / `github_repository_id` |
 | release fails at the bump push | A ruleset on `env/*` blocks pushes (it should only block deletion and force pushes) | Step log | Fix the `protect-env-branches` ruleset ([repository security](repository-security.md#2-ruleset-for-deploy-branches)) |
 | `CrashLoopBackOff` | App error at start | `kubectl logs --previous` | Fix and redeploy, or roll back |
 | `OOMKilled` | Memory limit too low (2 workers + boto3) | `kubectl describe pod`, `kubectl top pod` | Raise `resources.limits.memory` |
