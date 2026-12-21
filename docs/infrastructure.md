@@ -41,7 +41,7 @@ Run once per account, before any environment. Local state (it creates the remote
 | `aws_ecr_repository.app` | `orders-api`; immutable tags, scan on push, lifecycle keeps the last `ecr_keep_images` (30) |
 | `aws_iam_openid_connect_provider.github` | `token.actions.githubusercontent.com` (or looked up if `create_github_oidc_provider = false`) |
 | `aws_budgets_budget.monthly` | `<name_prefix>-monthly` cost budget (`monthly_budget_usd`, $10); emails at 50% and 100% of actual spend and 100% of forecast. Created only when `budget_alert_emails` is set |
-| `aws_iam_role.ci` | `<name_prefix>-github-ci`; trusted only for `repo:<github_repository>:ref:refs/heads/<release_branch>`; may only push/pull that ECR repository (+ `GetAuthorizationToken`) |
+| `aws_iam_role.ci` | `<name_prefix>-github-ci`; trusted only for `repo:<github_repository>:ref:refs/heads/<release_branch>` (and the ID form `repo:<owner>@<github_owner_id>/<name>@<github_repository_id>:ref:refs/heads/<release_branch>`); may only push/pull that ECR repository (+ `GetAuthorizationToken`) |
 
 | Input | Default |
 |---|---|
@@ -50,6 +50,7 @@ Run once per account, before any environment. Local state (it creates the remote
 | `ecr_repository` | `orders-api` |
 | `ecr_keep_images` | `30` |
 | `github_repository` | `VenkatRamReddyjeggari/agentic-devops-platform` |
+| `github_owner_id` / `github_repository_id` | `144056985` / `1418095412` (GitHub sends these in the OIDC `sub`; empty = classic form only) |
 | `release_branch` | `main` |
 | `create_github_oidc_provider` | `true` |
 | `monthly_budget_usd` | `10` |

@@ -33,6 +33,28 @@ variable "github_repository" {
   }
 }
 
+variable "github_owner_id" {
+  description = "Numeric GitHub ID of the repository owner; set with github_repository_id when the OIDC sub claim carries IDs (owner@id/name@id), empty to accept only the classic form"
+  type        = string
+  default     = "144056985"
+
+  validation {
+    condition     = can(regex("^[0-9]*$", var.github_owner_id))
+    error_message = "github_owner_id must be digits or empty."
+  }
+}
+
+variable "github_repository_id" {
+  description = "Numeric GitHub ID of the repository; see github_owner_id"
+  type        = string
+  default     = "1418095412"
+
+  validation {
+    condition     = can(regex("^[0-9]*$", var.github_repository_id))
+    error_message = "github_repository_id must be digits or empty."
+  }
+}
+
 variable "release_branch" {
   description = "Only workflows running on this branch may assume the CI role"
   type        = string
