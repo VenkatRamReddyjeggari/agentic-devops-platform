@@ -40,7 +40,7 @@ until the `AWS_ROLE_ARN` repository variable is set. One release runs at a time.
 | Job | Steps |
 |---|---|
 | **build-push** | Checkout · run the tests · assume `AWS_ROLE_ARN` via GitHub OIDC (`id-token: write`, no stored keys) · ECR login · `docker buildx` for `linux/amd64` · push `orders-api:<first 12 chars of the git SHA>` (the repository's tags are immutable) |
-| **bump-dev** | Check out the `env/dev` branch (created as an empty orphan branch on the first run) · write `orders-api/values-dev.yaml` with `image.tag` and `env.APP_VERSION` set to that tag · commit as `github-actions[bot]` (`chore(release): deploy orders-api <tag> to dev`) · push to `env/dev` (3 attempts) |
+| **bump-dev** | Check out the `env/dev` branch (created as an empty orphan branch on the first run) · write `orders-api/values-dev.yaml` with `image.tag` and `env.APP_VERSION` set to that tag · copy `charts/orders-api` from the released commit (Argo CD cannot take the chart and the tag from two revisions of one repo) · commit as `github-actions[bot]` (`chore(release): deploy orders-api <tag> to dev`) · push to `env/dev` (3 attempts) |
 
 The tag lives on `env/dev`, not `main`, so `main` can require pull requests with no bypass
 for bots ([repository security](repository-security.md)). Pushes made with `GITHUB_TOKEN`

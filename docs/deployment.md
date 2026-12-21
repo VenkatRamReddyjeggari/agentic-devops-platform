@@ -4,9 +4,9 @@ From an empty AWS account to `orders-api` running in **dev**, delivered by GitOp
 
 ```
 merge to main ─► release.yml: test → build image → push to ECR (OIDC, no keys)
-                              └─► commit new tag to env/dev branch (orders-api/values-dev.yaml)
+                              └─► commit new tag + chart to env/dev branch
                                                 │
-EKS dev:  Argo CD ◄──── pulls chart (main) + tag (env/dev) ┘
+EKS dev:  Argo CD ◄──── pulls chart + tag (env/dev) ┘
             └─► syncs orders-api (Helm), prunes and self-heals drift
 ```
 
@@ -81,8 +81,9 @@ branch through OIDC, so the ARN is useless to anyone else.
 
 GitHub → **Actions → release → Run workflow** (branch `main`). It runs the tests, builds
 a `linux/amd64` image, pushes `orders-api:<12-char git sha>` to ECR, and commits that tag
-to `orders-api/values-dev.yaml` on the **`env/dev`** branch (creating the branch on the
-first run). After this, every merge that touches `app/` does the same automatically.
+to `orders-api/values-dev.yaml` on the **`env/dev`** branch, with a copy of `charts/orders-api`
+(creating the branch on the first run). After this, every merge that touches `app/` or
+`charts/orders-api/` does the same automatically.
 
 Run this before step 5: until the `env/dev` branch exists, the Argo CD Application reports
 `unable to resolve 'env/dev'` and deploys nothing. It recovers on its own once the branch
@@ -102,8 +103,8 @@ One apply creates the VPC, the EKS cluster and nodes, the orders table and its I
 Terraform reaches the new cluster with a token from your AWS credentials, so your IP must
 be in `api_allowed_cidrs`.
 
-The Application points Argo CD at `charts/orders-api` on `main` plus
-`orders-api/values-dev.yaml` on `env/dev`, and injects the ECR repository URL, the IRSA
+The Application points Argo CD at `charts/orders-api` plus `orders-api/values-dev.yaml`,
+both on `env/dev`, and injects the ECR repository URL, the IRSA
 role ARN and the table name (so the account ID never lands in git). Sync is automated, with prune and self-heal.
 
 ## 6. Verify
@@ -133,8 +134,9 @@ in as `admin` with the password from `$TF output -raw argocd_password_command`.
    `env/dev` branch as `github-actions[bot]`.
 3. Argo CD sees the commit (it polls every ~3 minutes) and rolls it out.
 
-Chart changes (templates, `values.yaml`) also deploy to dev as soon as they reach `main`,
-because Argo CD tracks the branch. Because the tag is written to `env/dev`, `main` can be
+Chart changes (templates, `values.yaml`) deploy to dev through the same release: merging
+them to `main` runs `release.yml`, which copies the chart to `env/dev` with the new tag.
+Argo CD reads both from `env/dev` because it rejects two revisions of one repository. Because the tag is written to `env/dev`, `main` can be
 fully protected ([repository security](repository-security.md)).
 
 ## Rollback
