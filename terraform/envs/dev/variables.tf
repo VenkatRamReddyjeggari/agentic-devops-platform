@@ -51,9 +51,9 @@ variable "gitops_repo_url" {
 }
 
 variable "gitops_revision" {
-  description = "Branch, tag or commit Argo CD takes the orders-api chart from"
+  description = "Branch, tag or commit Argo CD takes the orders-api chart from; must equal gitops_values_revision when both are in the same repo (Argo CD rejects two revisions of one repo)"
   type        = string
-  default     = "main"
+  default     = "env/dev"
 }
 
 variable "gitops_values_revision" {

@@ -47,7 +47,7 @@ cd app && python app.py            # http://localhost:8080
 | Path | Contents |
 |---|---|
 | `app/` | `app.py`, `test_app.py`, `requirements.txt` (runtime deps, installed in the image), `requirements-dev.txt` (adds pytest and moto), `Dockerfile` |
-| `charts/orders-api/` | `Chart.yaml`, `values.yaml` (defaults), `values-prod.yaml` (prod, protected), `templates/`. Dev's image tag is on the `env/dev` branch, written by CI |
+| `charts/orders-api/` | `Chart.yaml`, `values.yaml` (defaults), `values-prod.yaml` (prod, protected), `templates/`. Dev's image tag and a copy of this chart are on the `env/dev` branch, written by CI |
 | `terraform/` | `bootstrap/` (once per account), `modules/{vpc,eks,orders-table}`, `envs/{dev,prod}` (dev includes `argocd.tf`) |
 | `.github/workflows/` | `ci.yml`, `release.yml`, `claude.yml` |
 | `.claude/` | Agent config: `settings.json`, `hooks/`, `skills/`, `agents/`, `commands/` |

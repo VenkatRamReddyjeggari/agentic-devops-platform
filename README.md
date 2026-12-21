@@ -168,8 +168,8 @@ claude                                   # start the agent in this repo
 ### Deploy to dev (GitOps)
 Dev is delivered by Argo CD: a human runs `terraform/bootstrap` once, sets two GitHub
 repository variables, and applies `terraform/envs/dev` (which installs Argo CD). From then
-on, every merge that touches `app/` builds an image in GitHub Actions, pushes it to ECR
-through OIDC (no stored keys) and commits the new tag to the `env/dev` branch; Argo CD
+on, every merge that touches `app/` or the chart builds an image in GitHub Actions, pushes it to ECR
+through OIDC (no stored keys) and commits the new tag, with the chart, to the `env/dev` branch; Argo CD
 deploys it. Step by step:
 [`docs/deployment.md`](docs/deployment.md).
 

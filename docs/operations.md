@@ -53,6 +53,7 @@ but answers order requests with 503, so watch logs for `DynamoDB call failed`.
 | `503`; logs show timeouts or `EndpointConnectionError` | No egress (NAT) or wrong region | `AWS_REGION` in the pod; NAT gateway status | Fix routing; set `ordersTable.region` |
 | `503`; logs show `ThrottlingException` | Burst above on-demand limits | CloudWatch DynamoDB metrics | Usually transient; retries absorb short bursts |
 | Argo CD: `unable to resolve 'env/dev'` | No release has run yet, so the branch doesn't exist | Branches on GitHub | Run the **release** workflow |
+| Argo CD: `cannot reference a different revision of the same repository` | Chart and `$values` sources point at different branches of this repo | `kubectl get application orders-api -n argocd -o jsonpath='{.status.conditions}'` | Keep `gitops_revision` = `gitops_values_revision` (`env/dev`); run **release** so `env/dev` has the chart |
 | `ImagePullBackOff` | Wrong tag, image built for arm64, or ECR permissions | `kubectl describe pod` events | Re-run **release**; check the tag exists in ECR |
 | Argo CD app `OutOfSync` / `Unknown` | Repo unreachable, bad chart change | `kubectl describe application orders-api -n argocd` | Fix the chart in git; check `gitops_repo_url` / `gitops_revision` |
 | release workflow skipped | `AWS_ROLE_ARN` variable not set | Actions run log | Set the repository variables |

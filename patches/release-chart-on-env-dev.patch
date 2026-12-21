@@ -1,0 +1,56 @@
+diff --git a/.github/workflows/release.yml b/.github/workflows/release.yml
+index ceeee25..d9a6dfd 100644
+--- a/.github/workflows/release.yml
++++ b/.github/workflows/release.yml
+@@ -1,5 +1,8 @@
+ # Build the orders-api image, push it to ECR, and hand it to Argo CD by
+-# committing the new tag to orders-api/values-dev.yaml on the env/dev branch.
++# committing the new tag to orders-api/values-dev.yaml on the env/dev branch,
++# together with a copy of charts/orders-api from the same commit. Argo CD
++# refuses to mix two revisions of one repository in an Application, so the
++# chart and the tag it deploys must live on the same branch.
+ # The tag lives on its own branch so main can require pull requests with no
+ # bypass for bots.
+ #
+@@ -11,7 +14,7 @@ name: release
+ on:
+   push:
+     branches: [main]
+-    paths: ["app/**"]
++    paths: ["app/**", "charts/orders-api/**"]
+   workflow_dispatch:
+ 
+ permissions:
+@@ -94,6 +97,7 @@ jobs:
+     env:
+       BRANCH: env/dev
+       FILE: orders-api/values-dev.yaml
++      CHART: charts/orders-api
+     steps:
+       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+ 
+@@ -106,7 +110,10 @@ jobs:
+           git config user.name "github-actions[bot]"
+           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+ 
+-          # env/dev holds only the deploy values; create it as an empty orphan branch the first time.
++          # Keep the chart from this commit; switching branches replaces the tree.
++          cp -R "$CHART" "$RUNNER_TEMP/chart"
++
++          # env/dev holds the deploy values and chart; create it as an empty orphan branch the first time.
+           if git fetch --depth=1 origin "$BRANCH"; then
+             git switch -C "$BRANCH" FETCH_HEAD
+           else
+@@ -124,7 +131,12 @@ jobs:
+             APP_VERSION: "${TAG}"
+           EOF
+ 
++          rm -rf "$CHART"
++          mkdir -p "$(dirname "$CHART")"
++          cp -R "$RUNNER_TEMP/chart" "$CHART"
++
+           git add "$FILE"
++          git add -A "$CHART"
+           git diff --cached --quiet && { echo "dev already at ${TAG}"; exit 0; }
+           git commit -m "chore(release): deploy orders-api ${TAG} to dev"
+           for attempt in 1 2 3; do
