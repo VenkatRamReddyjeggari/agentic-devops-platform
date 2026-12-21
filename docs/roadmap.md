@@ -2,7 +2,8 @@
 
 Based on a read-only audit of the whole repo plus research into how the industry builds
 agentic DevOps in late 2026. Phase 1 (live AWS test, 8/8 passed) is done; see
-[live-test.md](live-test.md).
+[live-test.md](live-test.md). Phase 2 (first real cluster) is done; see
+[Phase 2 results](#phase-2-results-2026-12-21).
 
 ## Strengths
 
@@ -63,6 +64,35 @@ agentic DevOps in late 2026. Phase 1 (live AWS test, 8/8 passed) is done; see
 
 Phases 4-6 need no AWS and can run in parallel with 2-3. Phase 6 (agent evals) is the
 strongest differentiator: few projects measure whether their agent finds the root cause.
+
+## Phase 2 results (2026-12-21)
+
+**Passed end to end** on real AWS (us-east-1): GitHub Actions built and pushed the image
+with OIDC, `release.yml` wrote `env/dev`, Argo CD synced it to EKS, and the app used
+DynamoDB through IRSA.
+
+| Step | Outcome |
+|---|---|
+| Bootstrap | State bucket, lock table, ECR, CI role and $10 budget applied from a laptop |
+| Release | Green after the OIDC fix below; `env/dev` created with the image tag and chart |
+| Dev apply | `67 to add`; 2 AL2023 nodes on EKS 1.35, Argo CD 5 pods `Running` |
+| Argo CD | `orders-api` `Synced` / `Healthy` after the same-branch fix below |
+| App | `/readyz` ready; order created, deployment restarted, same order read back (data lives in DynamoDB) |
+| Destroy | `67 destroyed`; no EKS, NAT, EIP, EC2, EBS, LB or log group left |
+
+Lessons, each now fixed in code or documented:
+
+- **GitHub OIDC `sub` uses immutable IDs** on this repo
+  (`repo:<owner>@<id>/<repo>@<id>:ref:...`). The CI role trusts both forms
+  (`github_owner_id`, `github_repository_id`). CloudTrail's failed
+  `AssumeRoleWithWebIdentity` event shows the real `sub`.
+- **The AWS Free plan blocks `t3.large`.** The node group failed with
+  `not eligible for Free Tier` until the account moved to the Paid plan.
+- **Argo CD refuses two revisions of one repo in one app.** The chart and `$values` must
+  come from the same branch, so `release.yml` now copies the chart to `env/dev` with the
+  tag, and `gitops_revision` defaults to `env/dev`.
+- **Deletion protection blocks destroy.** Turn it off on the dev table first
+  ([operations](operations.md#tear-down)).
 
 ## Facts checked on official pages (2026-12-20)
 

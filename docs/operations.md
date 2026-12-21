@@ -61,6 +61,7 @@ but answers order requests with 503, so watch logs for `DynamoDB call failed`.
 | release fails at the bump push | A ruleset on `env/*` blocks pushes (it should only block deletion and force pushes) | Step log | Fix the `protect-env-branches` ruleset ([repository security](repository-security.md#2-ruleset-for-deploy-branches)) |
 | `CrashLoopBackOff` | App error at start | `kubectl logs --previous` | Fix and redeploy, or roll back |
 | `OOMKilled` | Memory limit too low (2 workers + boto3) | `kubectl describe pod`, `kubectl top pod` | Raise `resources.limits.memory` |
+| Node group `CREATE_FAILED`: `not eligible for Free Tier` | The AWS account is on the Free plan, which only launches free-tier instance types | `aws autoscaling describe-scaling-activities` for the node group's ASG | Upgrade the account to the Paid plan (root user, Billing), then plan and apply again; the failed node group is replaced |
 | Pods `Pending` | No node capacity | `kubectl describe pod`, node group size | Raise node group max, or lower requests |
 | Rollout stuck | New pods never ready | `kubectl rollout status`, readiness | Fix config, or `helm rollback` |
 
@@ -115,7 +116,13 @@ Teardown is destructive and always run by a human.
    are destroyed first.
 2. The orders table has deletion protection on. To delete it deliberately, set
    `deletion_protection = false` on `module.orders_table` in that env's `main.tf`,
-   then plan, review and apply that change.
+   then plan, review and apply that change. For a short-lived dev cluster you can
+   instead turn it off directly:
+   `aws dynamodb update-table --table-name platform-dev-orders --no-deletion-protection-enabled`.
 3. `terraform -chdir=terraform/envs/<env> destroy`. Review the plan output first.
+   Dev needs the same `-var 'api_allowed_cidrs=["<ip>/32"]'` as apply. A warning that
+   Helm kept the Argo CD CRDs is harmless: they go with the cluster.
+   Afterwards, confirm nothing billable is left: EKS clusters, NAT gateways, Elastic IPs,
+   EC2 instances, EBS volumes, load balancers and the `/aws/eks/<cluster>` log group.
 4. Last, if you're done with the account: `terraform -chdir=terraform/bootstrap destroy`
    (empty the ECR repository and the versioned state bucket first).
