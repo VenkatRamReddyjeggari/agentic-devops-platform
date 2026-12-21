@@ -57,9 +57,10 @@ resource "helm_release" "monitoring" {
       sidecar = {
         dashboards = { enabled = true, searchNamespace = "ALL" }
       }
+      # 256Mi was OOMKilled on the first login (Grafana 12 + plugins); 512Mi has room.
       resources = {
-        requests = { cpu = "50m", memory = "128Mi" }
-        limits   = { memory = "256Mi" }
+        requests = { cpu = "50m", memory = "256Mi" }
+        limits   = { memory = "512Mi" }
       }
     }
   })]
