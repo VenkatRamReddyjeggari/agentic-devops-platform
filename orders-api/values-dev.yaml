@@ -1,7 +1,7 @@
 # Managed by .github/workflows/release.yml on main. Do not edit by hand.
 # Argo CD layers this over charts/orders-api/values.yaml for dev.
-# Built from b3eb50ae193f190601348d8f26bb278fdce4eea9.
+# Built from 64f6a42a5cbf9f9e2c59a7ff47ce0526353232f1.
 image:
-  tag: "b3eb50ae193f"
+  tag: "64f6a42a5cbf"
 env:
-  APP_VERSION: "b3eb50ae193f"
+  APP_VERSION: "64f6a42a5cbf"
