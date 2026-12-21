@@ -12,10 +12,47 @@ from functools import lru_cache
 import boto3
 from botocore.config import Config
 from botocore.exceptions import BotoCoreError, ClientError
-from flask import Flask, jsonify, request
+from flask import Flask, Response, g, jsonify, request
+from prometheus_client import (
+    CONTENT_TYPE_LATEST,
+    REGISTRY,
+    CollectorRegistry,
+    Counter,
+    Histogram,
+    generate_latest,
+    multiprocess,
+)
+
+from logjson import JsonFormatter
 
 app = Flask(__name__)
-log = logging.getLogger(__name__)
+log = logging.getLogger("orders_api")
+
+
+def _configure_logging() -> None:
+    """JSON lines on stdout unless LOG_FORMAT=text (handy when reading logs by eye)."""
+    handler = logging.StreamHandler()
+    if os.getenv("LOG_FORMAT", "json") == "json":
+        handler.setFormatter(JsonFormatter())
+    root = logging.getLogger()
+    root.handlers = [handler]
+    root.setLevel(os.getenv("LOG_LEVEL", "INFO").upper())
+
+
+_configure_logging()
+
+# Request metrics. `route` is the URL rule (/orders/<order_id>), never the raw path, so
+# the number of series stays small whatever ids clients send.
+REQUESTS = Counter(
+    "http_requests_total", "HTTP requests handled", ["method", "route", "status"]
+)
+LATENCY = Histogram(
+    "http_request_duration_seconds",
+    "Time to handle an HTTP request",
+    ["method", "route"],
+    buckets=(0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0),
+)
+ORDERS_CREATED = Counter("orders_created_total", "Orders written to DynamoDB")
 
 _STARTED = time.time()
 VERSION = os.getenv("APP_VERSION", "dev")
@@ -100,10 +137,47 @@ def store() -> OrderStore:
     return OrderStore(table)
 
 
+@app.before_request
+def start_timer() -> None:
+    g.start = time.perf_counter()
+    # Reuse the caller's id so one request can be followed across services.
+    g.request_id = request.headers.get("X-Request-ID") or uuid.uuid4().hex
+
+
+@app.after_request
+def record_request(response: Response) -> Response:
+    route = request.url_rule.rule if request.url_rule else "unmatched"
+    if route == "/metrics":
+        return response
+    elapsed = time.perf_counter() - g.get("start", time.perf_counter())
+    REQUESTS.labels(request.method, route, str(response.status_code)).inc()
+    LATENCY.labels(request.method, route).observe(elapsed)
+    response.headers["X-Request-ID"] = g.get("request_id", "")
+    if route not in ("/healthz", "/readyz"):  # probes would drown the useful lines
+        log.info(
+            "request",
+            extra={
+                "fields": {
+                    "request_id": g.get("request_id"),
+                    "method": request.method,
+                    "path": request.path,
+                    "route": route,
+                    "status": response.status_code,
+                    "duration_ms": round(elapsed * 1000, 1),
+                }
+            },
+        )
+    return response
+
+
 @app.errorhandler(BotoCoreError)
 @app.errorhandler(ClientError)
 def storage_error(err: Exception):
-    log.exception("DynamoDB call failed: %s", err)
+    log.exception(
+        "DynamoDB call failed: %s",
+        err,
+        extra={"fields": {"request_id": g.get("request_id")}},
+    )
     return jsonify(error="storage unavailable"), 503
 
 
@@ -127,6 +201,19 @@ def readyz():
     )
 
 
+@app.get("/metrics")
+def metrics():
+    """Prometheus scrape endpoint. Under gunicorn it adds up every worker's values."""
+    if os.getenv("PROMETHEUS_MULTIPROC_DIR"):
+        registry = CollectorRegistry()
+        multiprocess.MultiProcessCollector(registry)
+    else:
+        registry = REGISTRY
+    return Response(
+        generate_latest(registry), headers={"Content-Type": CONTENT_TYPE_LATEST}
+    )
+
+
 @app.get("/orders")
 def list_orders():
     return jsonify(store().list())
@@ -144,7 +231,9 @@ def create_order():
     # bool is a subclass of int; reject `true` as a quantity.
     if not isinstance(qty, int) or isinstance(qty, bool) or qty < 1:
         return jsonify(error="'quantity' must be a positive integer"), 400
-    return jsonify(store().create(item.strip(), qty)), 201
+    order = store().create(item.strip(), qty)
+    ORDERS_CREATED.inc()
+    return jsonify(order), 201
 
 
 @app.get("/orders/<order_id>")

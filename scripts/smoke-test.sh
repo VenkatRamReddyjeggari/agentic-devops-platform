@@ -71,6 +71,15 @@ check "GET /healthz" 200 "$base/healthz"
 check "GET /readyz" 200 "$base/readyz"
 check "GET /orders/<bad id>" 404 "$base/orders/not-a-uuid"
 check "POST /orders invalid body" 400 -X POST "$base/orders" -H 'Content-Type: application/json' -d '{}'
+check "GET /metrics" 200 "$base/metrics"
+# The requests above may have hit either gunicorn worker; /metrics sums them all.
+metrics="$(curl -s "$base/metrics")"
+if grep -q 'http_requests_total{method="GET",route="/orders/<order_id>",status="404"} 1.0' <<<"$metrics"; then
+  pass "metrics include the 404 request (summed over workers)"
+else
+  flunk "metrics missing the 404 request"; echo "$metrics" | grep http_requests_total || true
+fi
+if grep -q '"msg": "request"' < <(show_log); then pass "requests are logged as JSON"; else flunk "no JSON request log line"; fi
 
 if [[ -n "$image" ]]; then
   uid="$(docker exec "$container" id -u)"
@@ -85,5 +94,5 @@ if [[ -n "$image" ]]; then
 fi
 
 if (( fail )); then echo "server log:"; show_log; exit 1; fi
-show_log | grep -m1 'Starting gunicorn' || true
+grep -m1 'Starting gunicorn' < <(show_log) || true
 echo "smoke test passed"

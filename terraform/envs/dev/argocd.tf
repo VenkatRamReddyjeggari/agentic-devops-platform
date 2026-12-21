@@ -2,8 +2,8 @@
 # chart from GitHub, so CI never needs network access to the Kubernetes API.
 # CI pushes images to ECR and commits the new tag to orders-api/values-dev.yaml on
 # the env/dev branch, so main can stay fully protected; Argo CD notices the commit
-# and rolls it out. The Application has two sources: the chart from main, and the
-# dev values (referenced as $values) from env/dev.
+# and rolls it out. The Application has two sources, both on env/dev: the chart
+# (release.yml copies it there with each tag) and the dev values (as $values).
 
 data "aws_ecr_repository" "orders_api" {
   name = var.ecr_repository # created by terraform/bootstrap
@@ -52,6 +52,12 @@ resource "helm_release" "orders_api_app" {
                   annotations = { "eks.amazonaws.com/role-arn" = module.orders_table.role_arn }
                 }
                 ordersTable = { name = module.orders_table.table_name }
+                # The Prometheus Operator objects need monitoring.tf's CRDs.
+                metrics = {
+                  serviceMonitor = { enabled = var.enable_monitoring }
+                  prometheusRule = { enabled = var.enable_monitoring }
+                  dashboard      = { enabled = var.enable_monitoring }
+                }
               }
             }
           },
@@ -73,5 +79,5 @@ resource "helm_release" "orders_api_app" {
     }
   })]
 
-  depends_on = [helm_release.argocd]
+  depends_on = [helm_release.argocd, helm_release.monitoring]
 }

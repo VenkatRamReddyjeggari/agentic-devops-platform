@@ -1,3 +1,5 @@
+import json
+
 import boto3
 import pytest
 from botocore.exceptions import ClientError
@@ -5,6 +7,7 @@ from moto import mock_aws
 
 import app as app_module
 from app import app
+from logjson import JsonFormatter
 
 TABLE = "orders-test"
 
@@ -140,3 +143,80 @@ def test_concurrent_creates_get_unique_ids(client):
     assert len(set(ids)) == 50
     listed = {o["id"] for o in client.get("/orders").json}
     assert set(ids) <= listed
+
+
+def _sample(name: str, **labels: str) -> float:
+    return app_module.REGISTRY.get_sample_value(name, labels) or 0.0
+
+
+def test_metrics_count_requests_by_route_not_path(client):
+    before = _sample(
+        "http_requests_total", method="GET", route="/orders/<order_id>", status="404"
+    )
+    client.get("/orders/not-a-uuid")
+    client.get("/orders/also-not-a-uuid")
+    after = _sample(
+        "http_requests_total", method="GET", route="/orders/<order_id>", status="404"
+    )
+    assert after - before == 2
+
+    body = client.get("/metrics").get_data(as_text=True)
+    assert 'route="/orders/<order_id>"' in body
+    assert "not-a-uuid" not in body  # raw ids never become label values
+    assert "http_request_duration_seconds_bucket" in body
+
+
+def test_metrics_endpoint_is_not_counted(client):
+    before = _sample(
+        "http_requests_total", method="GET", route="/metrics", status="200"
+    )
+    client.get("/metrics")
+    assert (
+        _sample("http_requests_total", method="GET", route="/metrics", status="200")
+        == before
+    )
+
+
+def test_metrics_count_created_orders_and_errors(client, monkeypatch):
+    before = _sample("orders_created_total")
+    client.post("/orders", json={"item": "widget"})
+    assert _sample("orders_created_total") - before == 1
+
+    def boom(*_a, **_k):
+        raise ClientError(
+            {"Error": {"Code": "InternalServerError", "Message": "x"}}, "Scan"
+        )
+
+    monkeypatch.setattr(app_module.store(), "list", boom)
+    errors = _sample("http_requests_total", method="GET", route="/orders", status="503")
+    client.get("/orders")
+    assert (
+        _sample("http_requests_total", method="GET", route="/orders", status="503")
+        - errors
+        == 1
+    )
+
+
+def test_request_is_logged_as_json_with_request_id(client, caplog):
+    caplog.set_level("INFO", logger="orders_api")
+    resp = client.get("/orders/not-a-uuid", headers={"X-Request-ID": "abc123"})
+    assert resp.headers["X-Request-ID"] == "abc123"
+    record = next(r for r in caplog.records if r.getMessage() == "request")
+    line = json.loads(JsonFormatter().format(record))
+    assert line["request_id"] == "abc123"
+    assert (
+        line["route"] == "/orders/<order_id>" and line["path"] == "/orders/not-a-uuid"
+    )
+    assert line["status"] == 404 and line["level"] == "info"
+    assert isinstance(line["duration_ms"], float)
+
+
+def test_probes_are_not_logged(client, caplog):
+    caplog.set_level("INFO", logger="orders_api")
+    client.get("/healthz")
+    client.get("/readyz")
+    assert not [r for r in caplog.records if r.getMessage() == "request"]
+
+
+def test_request_id_is_generated_when_missing(client):
+    assert len(client.get("/healthz").headers["X-Request-ID"]) == 32

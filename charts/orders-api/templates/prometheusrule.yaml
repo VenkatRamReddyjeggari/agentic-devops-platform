@@ -1,0 +1,77 @@
+{{- if .Values.metrics.prometheusRule.enabled }}
+{{- $job := include "orders-api.fullname" . }}
+{{- $sel := printf "job=%q,namespace=%q,route!~%q" $job .Release.Namespace "/healthz|/readyz" }}
+{{- $budget := printf "(1 - %v)" .Values.metrics.prometheusRule.availabilityTarget }}
+{{- $runbook := .Values.metrics.prometheusRule.runbookBaseUrl }}
+# SLO: availabilityTarget of real requests (probes excluded) are not 5xx, over 30 days.
+# Alerts use multi-window burn rates (Google SRE workbook): they fire when the error
+# budget is being spent fast enough to matter, and clear soon after it stops.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: {{ $job }}
+  labels:
+    {{- include "orders-api.labels" . | nindent 4 }}
+    {{- with .Values.metrics.prometheusRule.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  groups:
+    - name: {{ $job }}.slo.recording
+      rules:
+        {{- range $w := list "5m" "30m" "1h" "6h" "30d" }}
+        - record: orders_api:request_errors:ratio_rate{{ $w }}
+          expr: |
+            (sum(rate(http_requests_total{ {{- $sel }},status=~"5.."}[{{ $w }}])) or vector(0))
+            /
+            sum(rate(http_requests_total{ {{- $sel }}}[{{ $w }}]))
+        {{- end }}
+        - record: orders_api:request_duration_seconds:p95_5m
+          expr: |
+            histogram_quantile(0.95,
+              sum by (le) (rate(http_request_duration_seconds_bucket{ {{- $sel }}}[5m])))
+    - name: {{ $job }}.slo.alerts
+      rules:
+        - alert: OrdersApiErrorBudgetBurnFast
+          expr: |
+            orders_api:request_errors:ratio_rate1h > (14.4 * {{ $budget }})
+            and
+            orders_api:request_errors:ratio_rate5m > (14.4 * {{ $budget }})
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: orders-api is burning its error budget fast
+            description: {{ `"{{ $value | humanizePercentage }} of requests failed over the last hour; at this rate the 30-day budget is gone in about 2 days."` }}
+            runbook_url: {{ printf "%s#troubleshooting" $runbook }}
+        - alert: OrdersApiErrorBudgetBurnSlow
+          expr: |
+            orders_api:request_errors:ratio_rate6h > (6 * {{ $budget }})
+            and
+            orders_api:request_errors:ratio_rate30m > (6 * {{ $budget }})
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: orders-api is steadily burning its error budget
+            description: {{ `"{{ $value | humanizePercentage }} of requests failed over the last 6 hours."` }}
+            runbook_url: {{ printf "%s#troubleshooting" $runbook }}
+        - alert: OrdersApiHighLatency
+          expr: orders_api:request_duration_seconds:p95_5m > {{ .Values.metrics.prometheusRule.latencyP95Seconds }}
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: orders-api is slow
+            description: {{ `"p95 latency is {{ $value | humanizeDuration }}."` }}
+            runbook_url: {{ printf "%s#troubleshooting" $runbook }}
+        - alert: OrdersApiDown
+          expr: absent(up{job={{ $job | quote }},namespace={{ .Release.Namespace | quote }}} == 1)
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: No orders-api pod can be scraped
+            description: Prometheus has not reached any orders-api pod for 5 minutes.
+            runbook_url: {{ printf "%s#troubleshooting" $runbook }}
+{{- end }}

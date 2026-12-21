@@ -61,3 +61,9 @@ variable "gitops_values_revision" {
   type        = string
   default     = "env/dev"
 }
+
+variable "enable_monitoring" {
+  description = "Install kube-prometheus-stack (Prometheus, Alertmanager, Grafana) and turn on the orders-api ServiceMonitor, SLO alerts and dashboard"
+  type        = bool
+  default     = true
+}
