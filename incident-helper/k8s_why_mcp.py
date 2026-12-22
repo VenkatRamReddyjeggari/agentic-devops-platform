@@ -39,7 +39,14 @@ KINDS = {
     "events.k8s.io": "events event",
     "argoproj.io": "applications application app apps",
 }
-ALLOWED = {name for names in KINDS.values() for name in names.split()} | {
+# Argo's short names are not accepted alone: another tool's objects could answer to them.
+NEEDS_GROUP = {"argoproj.io"}
+ALLOWED = {
+    n
+    for group, names in KINDS.items()
+    if group not in NEEDS_GROUP
+    for n in names.split()
+} | {
     f"{name}{version}.{group}"
     for group, names in KINDS.items()
     for name in names.split()

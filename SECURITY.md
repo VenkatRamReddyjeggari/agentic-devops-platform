@@ -9,7 +9,9 @@ Report privately through GitHub: **Security → Report a vulnerability** on this
 impact you expect. You should get a reply within 7 days.
 
 In scope: the Terraform, Helm chart, application code, GitHub Actions workflows, and the
-Claude Code configuration (hooks, permissions, skills) in this repository.
+Claude Code configuration (hooks, permissions, skills) in this repository, and the incident
+helper (`incident-helper/`), above all anything that lets it change a cluster or read a Secret.
+Do not include real credentials, company logs or names in a report.
 
 ## Supported versions
 
