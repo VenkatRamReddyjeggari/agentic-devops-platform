@@ -13,6 +13,7 @@ spec:
         - name: job
           image: IMAGE
           imagePullPolicy: IfNotPresent
+          securityContext: {readOnlyRootFilesystem: true, allowPrivilegeEscalation: false}
           env:
             - {name: AWS_ENDPOINT_URL, value: "http://dynamodb:8000"}
             - {name: AWS_ACCESS_KEY_ID, value: local}

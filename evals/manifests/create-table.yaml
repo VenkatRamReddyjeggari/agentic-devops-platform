@@ -12,6 +12,7 @@ spec:
         - name: create-table
           image: IMAGE
           imagePullPolicy: IfNotPresent
+          securityContext: {readOnlyRootFilesystem: true, allowPrivilegeEscalation: false}
           env:
             - {name: AWS_ENDPOINT_URL, value: "http://dynamodb:8000"}
             - {name: AWS_REGION, value: us-east-1}

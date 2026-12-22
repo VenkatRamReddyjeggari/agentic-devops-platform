@@ -54,4 +54,7 @@ changed or a setup had the wrong tools.
 For the harder cases, use a new cluster, `python3 evals/cluster.py up round-2` and
 `python3 evals/run.py --round 2 --model <model> --out evals/results/pilot-2`.
 
+The saved results predate one change: the test containers were later given read-only root
+filesystems to pass the security scan. All 12 cases were checked again; no runs were repeated.
+
 `make evals-test` runs the tests for the scorer and the wrapper. They need no cluster.

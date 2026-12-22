@@ -15,14 +15,15 @@ spec:
         - name: dynamodb
           image: amazon/dynamodb-local:latest
           imagePullPolicy: IfNotPresent
+          securityContext: {readOnlyRootFilesystem: true, allowPrivilegeEscalation: false}
           args: ["-jar", "DynamoDBLocal.jar", "-sharedDb", "-disableTelemetry", "-dbPath", "DB_PATH"]
           ports: [{containerPort: 8000}]
           readinessProbe: {tcpSocket: {port: 8000}, periodSeconds: 3}
           resources:
             requests: {cpu: 50m, memory: 256Mi}
             limits: {memory: 512Mi}
-          volumeMounts: [{name: data, mountPath: /data}]
-      volumes: [{name: data, emptyDir: {}}]
+          volumeMounts: [{name: data, mountPath: /data}, {name: tmp, mountPath: /tmp}]
+      volumes: [{name: data, emptyDir: {}}, {name: tmp, emptyDir: {}}]
 ---
 apiVersion: v1
 kind: Service
@@ -47,6 +48,7 @@ spec:
         - name: storefront
           image: IMAGE
           imagePullPolicy: IfNotPresent
+          securityContext: {readOnlyRootFilesystem: true, allowPrivilegeEscalation: false}
           command: ["python3", "-u", "-c"]
           args:
             - |

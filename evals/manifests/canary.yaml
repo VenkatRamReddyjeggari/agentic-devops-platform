@@ -14,7 +14,9 @@ spec:
         - name: orders-api
           image: IMAGE
           imagePullPolicy: IfNotPresent
+          securityContext: {readOnlyRootFilesystem: true, allowPrivilegeEscalation: false}
           ports: [{name: http, containerPort: 8080}]
+          volumeMounts: [{name: tmp, mountPath: /tmp}]
           env:
             - {name: ORDERS_TABLE, value: orders-canary}
             - {name: AWS_REGION, value: us-east-1}
@@ -26,6 +28,7 @@ spec:
           resources:
             requests: {cpu: 50m, memory: 128Mi}
             limits: {memory: 256Mi}
+      volumes: [{name: tmp, emptyDir: {}}]
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -42,6 +45,7 @@ spec:
         - name: orders-report
           image: IMAGE
           imagePullPolicy: IfNotPresent
+          securityContext: {readOnlyRootFilesystem: true, allowPrivilegeEscalation: false}
           command: ["python3", "-u", "-c"]
           args: ["print('building the daily sales report'); rows = [b'x' * 1000000 for _ in range(500)]"]
           resources:
