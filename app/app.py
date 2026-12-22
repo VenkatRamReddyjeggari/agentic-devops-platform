@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 import time
 import uuid
 from datetime import UTC, datetime
@@ -36,7 +37,9 @@ def _configure_logging() -> None:
         handler.setFormatter(JsonFormatter())
     root = logging.getLogger()
     root.handlers = [handler]
-    root.setLevel(os.getenv("LOG_LEVEL", "INFO").upper())
+    level = os.getenv("LOG_LEVEL", "INFO").upper()
+    # A typo in LOG_LEVEL should not crash-loop the pod.
+    root.setLevel(level if level in logging.getLevelNamesMapping() else logging.INFO)
 
 
 _configure_logging()
@@ -137,11 +140,22 @@ def store() -> OrderStore:
     return OrderStore(table)
 
 
+# Clients choose the method and the request id, so both are bounded: any method becomes
+# one of a fixed set of label values, and an id that is too long or odd is replaced.
+KNOWN_METHODS = frozenset({"GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"})
+REQUEST_ID_RE = re.compile(r"[A-Za-z0-9._-]{1,128}")
+
+
+def _method_label(method: str) -> str:
+    return method if method in KNOWN_METHODS else "other"
+
+
 @app.before_request
 def start_timer() -> None:
     g.start = time.perf_counter()
     # Reuse the caller's id so one request can be followed across services.
-    g.request_id = request.headers.get("X-Request-ID") or uuid.uuid4().hex
+    given = request.headers.get("X-Request-ID", "")
+    g.request_id = given if REQUEST_ID_RE.fullmatch(given) else uuid.uuid4().hex
 
 
 @app.after_request
@@ -150,8 +164,9 @@ def record_request(response: Response) -> Response:
     if route == "/metrics":
         return response
     elapsed = time.perf_counter() - g.get("start", time.perf_counter())
-    REQUESTS.labels(request.method, route, str(response.status_code)).inc()
-    LATENCY.labels(request.method, route).observe(elapsed)
+    method = _method_label(request.method)
+    REQUESTS.labels(method, route, str(response.status_code)).inc()
+    LATENCY.labels(method, route).observe(elapsed)
     response.headers["X-Request-ID"] = g.get("request_id", "")
     if route not in ("/healthz", "/readyz"):  # probes would drown the useful lines
         log.info(

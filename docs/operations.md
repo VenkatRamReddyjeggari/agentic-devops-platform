@@ -48,6 +48,8 @@ kubectl port-forward -n monitoring svc/monitoring-kube-prometheus-prometheus 909
 **SLO:** 99.5 % of requests (probes excluded) do not return 5xx, over 30 days. That leaves
 an error budget of 0.5 %, about 3.6 hours of full outage a month. Rules live in
 `charts/orders-api/templates/prometheusrule.yaml`; targets in `metrics.prometheusRule.*`.
+Dev Prometheus keeps only 24 h of data with no disk, so the dashboard shows availability
+over the last 24 h, not the 30-day SLO; the burn-rate alerts use 6 h or less and work as designed.
 
 | Alert | Fires when | Severity | First checks |
 |---|---|---|---|

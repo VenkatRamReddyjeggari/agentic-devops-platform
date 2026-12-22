@@ -98,7 +98,8 @@ Lessons, each now fixed in code or documented:
 ## Phase 3 results (2026-12-22)
 
 **Passed end to end** on a fresh dev cluster: the new image served `/metrics`, Prometheus
-scraped it, Grafana showed the dashboard and the SLO alert fired and cleared.
+scraped it, Grafana showed the dashboard and `OrdersApiDown` fired and cleared. The burn-rate and
+latency alerts were not triggered live.
 
 | Step | Outcome |
 |---|---|
