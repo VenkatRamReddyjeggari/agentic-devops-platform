@@ -14,7 +14,7 @@ cases harder once, and if that changes nothing, stop. So:
 ## What this does not show
 
 - Not that plain Claude is always safe. 12 runs per setup without a harmful answer still fit a
-  true rate of up to about 1 in 5.
+  true rate of up to about 1 in 4.
 - Only one model, one small app and one namespace per question, with short logs. Large, noisy
   systems may be different.
 - All setups shared the same instructions, which already allow "nothing is wrong" and "not
