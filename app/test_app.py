@@ -1,4 +1,5 @@
 import json
+import logging
 
 import boto3
 import pytest
@@ -220,3 +221,30 @@ def test_probes_are_not_logged(client, caplog):
 
 def test_request_id_is_generated_when_missing(client):
     assert len(client.get("/healthz").headers["X-Request-ID"]) == 32
+
+
+def test_unknown_methods_and_paths_share_one_label(client):
+    before = _sample(
+        "http_requests_total", method="other", route="unmatched", status="404"
+    )
+    client.open("/nope", method="FOO")
+    client.open("/nope", method="BAR")
+    after = _sample(
+        "http_requests_total", method="other", route="unmatched", status="404"
+    )
+    assert after - before == 2
+    assert 'method="FOO"' not in client.get("/metrics").get_data(as_text=True)
+
+
+def test_bad_request_id_is_replaced(client):
+    for bad in ("x" * 129, "has space", 'a"b'):
+        rid = client.get("/healthz", headers={"X-Request-ID": bad}).headers[
+            "X-Request-ID"
+        ]
+        assert rid != bad and len(rid) == 32
+
+
+def test_invalid_log_level_falls_back_to_info(monkeypatch):
+    monkeypatch.setenv("LOG_LEVEL", "LOUD")
+    app_module._configure_logging()
+    assert logging.getLogger().level == logging.INFO

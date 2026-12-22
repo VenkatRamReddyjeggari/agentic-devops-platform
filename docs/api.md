@@ -13,13 +13,13 @@ A small Flask service that stores orders in DynamoDB. Source: [`app/app.py`](../
 | `GET` | `/orders/<id>` | `200` + the order | `404` unknown or malformed id, `503` storage error |
 | `GET` | `/metrics` | `200` Prometheus text format | (none) |
 
-Every response has an `X-Request-ID` header: the caller's value if it sent one, else a new id.
+Every response has an `X-Request-ID` header: the caller's value if it sent a safe one (1–128 of `A-Z a-z 0-9 . _ -`), else a new id.
 
 ### Metrics
 
 | Metric | Type | Labels |
 |---|---|---|
-| `http_requests_total` | counter | `method`, `route` (the URL rule, e.g. `/orders/<order_id>`, so ids don't explode the label), `status` |
+| `http_requests_total` | counter | `method` (standard methods, anything else `other`), `route` (the URL rule, e.g. `/orders/<order_id>`, so ids don't explode the label; no match → `unmatched`), `status` |
 | `http_request_duration_seconds` | histogram (5 ms – 5 s) | `method`, `route` |
 | `orders_created_total` | counter | (none) |
 
@@ -105,7 +105,7 @@ Credentials come from boto3's default chain: IRSA in EKS, your AWS profile local
 
 ## Tests
 
-[`app/test_app.py`](../app/test_app.py) runs 27 tests against a mocked DynamoDB
+[`app/test_app.py`](../app/test_app.py) runs 30 tests against a mocked DynamoDB
 ([moto](https://github.com/getmoto/moto)), so no AWS account is needed. They cover
 health and readiness, create/get/list, persistence across a store restart, ordering,
 validation, 404s, storage errors (503) and concurrent creates.

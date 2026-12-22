@@ -36,5 +36,5 @@ output "grafana_admin_password" {
 
 output "grafana_ui_command" {
   description = "Open Grafana on http://localhost:3000 (user admin)"
-  value       = "kubectl port-forward -n monitoring svc/monitoring-grafana 3000:80"
+  value       = var.enable_monitoring ? "kubectl port-forward -n monitoring svc/monitoring-grafana 3000:80" : null
 }
