@@ -11,7 +11,7 @@ claude plugin marketplace add VenkatRamReddyjeggari/agentic-devops-platform
 ```
 
 ```bash
-claude plugin install incident-helper@agentic-devops
+claude plugin install k8s@agentic-devops
 ```
 
 [Read more](incident-helper/README.md) · [Try it on practice apps](incident-helper/practice/README.md)
