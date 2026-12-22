@@ -30,3 +30,6 @@ demo-videos/
 
 # Safety-checker test: kubeconfigs and raw runs
 evals/.run/
+*.egg-info/
+dist/
+build/

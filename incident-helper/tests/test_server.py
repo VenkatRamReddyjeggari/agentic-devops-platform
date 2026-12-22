@@ -1,10 +1,12 @@
+import json
+import subprocess
 import sys
 from pathlib import Path
 
 import pytest
 
 sys.path.insert(0, str(Path(__file__).parents[1]))
-from server import refusal, reply
+from k8s_why_mcp import GUIDE, refusal, reply
 
 
 @pytest.mark.parametrize(
@@ -180,3 +182,44 @@ def test_long_logs_keep_the_newest_lines(tmp_path, monkeypatch):
     assert text.endswith("NEWEST")
     assert "[older lines cut" in text
     assert len(text) < 31_000
+
+
+def ask(method, params=None):
+    return reply({"id": 9, "method": method, "params": params or {}})
+
+
+def test_other_apps_get_the_same_instructions_as_the_plugin():
+    agent = (Path(__file__).parents[1] / "agents/investigator.md").read_text()
+    assert agent.split("---", 2)[2].strip() == GUIDE.strip()
+
+
+def test_announces_a_prompt_and_a_read_only_tool():
+    started = ask("initialize")["result"]
+    assert set(started["capabilities"]) == {"tools", "prompts"}
+    assert started["serverInfo"]["name"] == "k8s-why"
+    tool = ask("tools/list")["result"]["tools"][0]
+    assert tool["annotations"] == {"readOnlyHint": True, "destructiveHint": False}
+    prompt = ask("prompts/list")["result"]["prompts"][0]
+    assert prompt["name"] == "why"
+    assert prompt["arguments"][0]["name"] == "question"
+
+
+def test_the_prompt_carries_the_question():
+    got = ask("prompts/get", {"name": "why", "arguments": {"question": "orders fail"}})
+    text = got["result"]["messages"][0]["content"]["text"]
+    assert GUIDE.strip() in text
+    assert text.endswith("Question: orders fail")
+    assert "error" in ask("prompts/get", {"name": "nope"})
+
+
+@pytest.mark.parametrize("line", ["not json", "[1]", "null"])
+def test_a_bad_line_gets_an_error_and_the_server_keeps_going(line):
+    ping = '{"jsonrpc":"2.0","id":1,"method":"ping"}'
+    server = Path(__file__).parents[1] / "k8s_why_mcp.py"
+    done = subprocess.run(
+        [sys.executable, str(server)], input=f"{line}\n{ping}\n",
+        capture_output=True, text=True, timeout=10, check=True,
+    )  # fmt: skip
+    first, second = [json.loads(x) for x in done.stdout.splitlines()]
+    assert first["error"]["code"] in (-32700, -32600)
+    assert second == {"jsonrpc": "2.0", "id": 1, "result": {}}

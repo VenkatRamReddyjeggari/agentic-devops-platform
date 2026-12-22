@@ -18,7 +18,7 @@ def test_the_plugin_files_fit_together():
     manifest = json.loads((ROOT / ".claude-plugin/plugin.json").read_text())
     server = json.loads((ROOT / ".mcp.json").read_text())["mcpServers"]["kubectl"]
     assert manifest["name"] == "incident-helper"
-    assert server["args"] == ["${CLAUDE_PLUGIN_ROOT}/server.py"]
+    assert server["args"] == ["${CLAUDE_PLUGIN_ROOT}/k8s_why_mcp.py"]
     market = json.loads((ROOT.parent / ".claude-plugin/marketplace.json").read_text())
     sources = {p["name"]: p["source"] for p in market["plugins"]}
     assert sources["incident-helper"] == "./incident-helper"
