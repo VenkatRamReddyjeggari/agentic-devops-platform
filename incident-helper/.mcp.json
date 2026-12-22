@@ -2,7 +2,7 @@
   "mcpServers": {
     "kubectl": {
       "command": "python3",
-      "args": ["${CLAUDE_PLUGIN_ROOT}/server.py"]
+      "args": ["${CLAUDE_PLUGIN_ROOT}/k8s_why_mcp.py"]
     }
   }
 }

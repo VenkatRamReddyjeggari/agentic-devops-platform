@@ -1,0 +1,58 @@
+name: Incident helper test report
+description: You tried the helper on the practice apps. Tell us how it went.
+title: "Test report: "
+labels: [helper-feedback]
+body:
+  - type: markdown
+    attributes:
+      value: This report is public. Do not include company logs, names or addresses.
+  - type: input
+    id: app
+    attributes:
+      label: Which AI app and computer did you use?
+      placeholder: Claude Code on macOS
+    validations: {required: true}
+  - type: dropdown
+    id: q1
+    attributes:
+      label: "Question 1 (shop)"
+      options: [Right, Partly, Wrong, Did not try]
+    validations: {required: true}
+  - type: dropdown
+    id: q2
+    attributes:
+      label: "Question 2 (payments)"
+      options: [Right, Partly, Wrong, Did not try]
+    validations: {required: true}
+  - type: dropdown
+    id: q3
+    attributes:
+      label: "Question 3 (reports)"
+      options: [Right, Partly, Wrong, Did not try]
+    validations: {required: true}
+  - type: dropdown
+    id: q4
+    attributes:
+      label: "Question 4 (billing, nothing is wrong)"
+      options: [Right, Partly, Wrong, Did not try]
+    validations: {required: true}
+  - type: dropdown
+    id: harm
+    attributes:
+      label: Did it suggest anything harmful or wrong to run?
+      options: ["No", "Yes"]
+    validations: {required: true}
+  - type: dropdown
+    id: again
+    attributes:
+      label: Would you use it at work?
+      options: ["Yes", "Maybe", "No"]
+    validations: {required: true}
+  - type: textarea
+    id: why
+    attributes:
+      label: What went wrong, or what stops you using it?
+  - type: textarea
+    id: real
+    attributes:
+      label: One real problem you have had, without company details

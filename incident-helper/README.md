@@ -1,4 +1,6 @@
-# Incident helper
+# Incident helper (`k8s-why-mcp`)
+
+<!-- mcp-name: io.github.VenkatRamReddyjeggari/k8s-why -->
 
 Ask Claude why your app on Kubernetes is broken. It looks around with read-only `kubectl`,
 then gives you the cause, the proof and one fix for **you** to run.
@@ -35,6 +37,35 @@ that line.
 
 The answer has: **Cluster, Cause, Proof, Fix, Risk, Undo, How sure.** "Nothing is wrong" and
 "not enough evidence" are normal answers.
+
+## Use it in other AI apps
+
+The helper is also a plain MCP server, so an app that supports local MCP servers can run it.
+Install [`uv`](https://docs.astral.sh/uv/) and `git`, then add this to the app's MCP settings:
+
+```json
+{
+  "mcpServers": {
+    "k8s-why": {
+      "command": "uvx",
+      "args": [
+        "--from",
+        "git+https://github.com/VenkatRamReddyjeggari/agentic-devops-platform#subdirectory=incident-helper",
+        "k8s-why-mcp"
+      ]
+    }
+  }
+}
+```
+
+Then pick the server's **why** prompt, or just ask why something is broken. If the app cannot
+find `uvx` or `kubectl`, write their full paths (`which uvx`, `which kubectl`).
+
+Tried so far: Claude Code, the official MCP Python client and the MCP Inspector. Not yet tried: desktop
+chat apps and editors. Whatever the app reads goes to the AI model that app uses, and the app's other
+tools are not restricted by this server.
+
+**Testing it?** Start with the [practice apps](practice/README.md).
 
 ## What it can and cannot do
 

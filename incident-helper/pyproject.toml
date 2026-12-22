@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "k8s-why-mcp"
+version = "0.2.0"
+description = "Ask why an app on Kubernetes is broken. Read-only kubectl; Secrets are refused."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.10"
+authors = [{name = "Venkat Ram Reddy"}]
+keywords = ["mcp", "kubernetes", "troubleshooting", "sre"]
+
+[project.urls]
+Repository = "https://github.com/VenkatRamReddyjeggari/agentic-devops-platform"
+
+[project.scripts]
+k8s-why-mcp = "k8s_why_mcp:main"
+
+[tool.setuptools]
+py-modules = ["k8s_why_mcp"]

@@ -1,0 +1,22 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.VenkatRamReddyjeggari/k8s-why",
+  "title": "Kubernetes Why",
+  "description": "Ask why an app on Kubernetes is broken. Read-only kubectl; Secrets are refused.",
+  "repository": {
+    "url": "https://github.com/VenkatRamReddyjeggari/agentic-devops-platform",
+    "source": "github",
+    "subfolder": "incident-helper"
+  },
+  "version": "0.2.0",
+  "packages": [
+    {
+      "registryType": "pypi",
+      "identifier": "k8s-why-mcp",
+      "version": "0.2.0",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
+}
