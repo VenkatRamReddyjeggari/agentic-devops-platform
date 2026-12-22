@@ -159,7 +159,7 @@
     {
       "id": 5,
       "type": "stat",
-      "title": "Availability (30d)",
+      "title": "Availability (last 24h)",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -180,7 +180,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "1 - orders_api:request_errors:ratio_rate30d"
+          "expr": "1 - orders_api:request_errors:ratio_rate1d"
         }
       ]
     }
