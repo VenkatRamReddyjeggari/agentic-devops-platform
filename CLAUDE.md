@@ -2,7 +2,7 @@
 
 AWS platform repo: Terraform (VPC + EKS), a Helm-deployed Python service (`orders-api`),
 and GitHub Actions CI. Claude Code is configured as a platform-engineering agent with
-skills, subagents, hooks, commands and MCP. Architecture diagram: `README.md`.
+skills, subagents, hooks, commands and MCP. Architecture diagram: `docs/how-it-works.md`.
 
 ## Repository structure
 - `app/` – orders-api (Flask) + Dockerfile + pytest tests

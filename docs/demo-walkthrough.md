@@ -46,7 +46,7 @@ forgetful notebooks, the magic notebook).
 
 ## Scene 1: Tour (1:00)
 
-Show the README diagram on GitHub, then in the shell:
+Show the diagram in `docs/how-it-works.md` on GitHub, then in the shell:
 
 ```bash
 tree -L 2 -I '.terraform|__pycache__|plugin' .   # brew install tree

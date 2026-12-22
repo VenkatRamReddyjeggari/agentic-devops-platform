@@ -2,18 +2,16 @@
 
 <!-- mcp-name: io.github.VenkatRamReddyjeggari/k8s-why -->
 
-Ask Claude why your app on Kubernetes is broken. It looks around with read-only `kubectl`,
-then gives you the cause, the proof and one fix for **you** to run.
+Ask why your app on Kubernetes is broken. It looks around with read-only `kubectl`, then gives
+you the cause, the proof and one fix for **you** to run.
 
-> **What gets sent to Claude:** whatever it reads to answer you, such as logs, events,
-> ConfigMaps and pod settings. It cannot read Secrets, but passwords written into logs,
-> ConfigMaps or environment variables would be sent. Check you are allowed to do that with
-> this cluster.
+> **Privacy:** whatever it reads to answer you (logs, events, ConfigMaps, pod settings) goes to
+> the AI model your app uses. It cannot read Secrets, but passwords written into those places
+> would be sent. Check you are allowed to do that with your cluster.
 
-## Install
+## Use in Claude Code
 
-You need [Claude Code](https://claude.com/claude-code), `kubectl` already logged in to your
-cluster, and `python3`. Mac or Linux.
+You need `kubectl` logged in to your cluster, and `python3`. Mac or Linux.
 
 ```bash
 claude plugin marketplace add VenkatRamReddyjeggari/agentic-devops-platform
@@ -23,25 +21,18 @@ claude plugin marketplace add VenkatRamReddyjeggari/agentic-devops-platform
 claude plugin install incident-helper@agentic-devops
 ```
 
-## Use
-
-In Claude Code:
+Then, inside Claude Code (type the full name):
 
 ```text
 /incident-helper:why orders are failing in the shop namespace
 ```
 
-Type the full name; a bare `/why` is not recognised. Claude Code asks you to approve the tool the first
-time. It uses the cluster `kubectl` currently points at and names it in the answer, so check
-that line.
+It uses the cluster `kubectl` points at now. Check the **Cluster** line in the answer.
 
-The answer has: **Cluster, Cause, Proof, Fix, Risk, Undo, How sure.** "Nothing is wrong" and
-"not enough evidence" are normal answers.
+## Use in other AI apps
 
-## Use it in other AI apps
-
-The helper is also a plain MCP server, so an app that supports local MCP servers can run it.
-Install [`uv`](https://docs.astral.sh/uv/) and `git`, then add this to the app's MCP settings:
+For apps that support local MCP servers. Install [`uv`](https://docs.astral.sh/uv/) and `git`,
+then add this to the app's MCP settings:
 
 ```json
 {
@@ -58,39 +49,29 @@ Install [`uv`](https://docs.astral.sh/uv/) and `git`, then add this to the app's
 }
 ```
 
-Then pick the server's **why** prompt, or just ask why something is broken. If the app cannot
-find `uvx` or `kubectl`, write their full paths (`which uvx`, `which kubectl`).
+Pick the **why** prompt, or just ask. If the app cannot find `uvx` or `kubectl`, write their full
+paths. Tested with Claude Code and the official MCP test clients, not yet with desktop chat apps
+or editors.
 
-Tried so far: Claude Code, the official MCP Python client and the MCP Inspector. Not yet tried: desktop
-chat apps and editors. Whatever the app reads goes to the AI model that app uses, and the app's other
-tools are not restricted by this server.
+## Limits
 
-**Testing it?** Start with the [practice apps](practice/README.md).
-
-## What it can and cannot do
-
-- The investigation runs in a helper agent whose only tool is read-only `kubectl`: `get`,
-  `describe`, `logs`, `top` and `rollout history`/`status`, on a fixed list of kinds.
-  No Secrets, `exec`, changes, other clusters or files.
-- The limit is in this tool, not in your login. It does **not** restrict what Claude does in
-  the rest of your session, where Claude Code's usual permission prompts apply.
-- Custom resources are not readable, except Argo CD Applications.
+- It only runs `get`, `describe`, `logs`, `top` and `rollout history`/`status`. No Secrets, no
+  `exec`, no changes.
+- Custom resources are not readable, except Argo CD Applications (ask for
+  `applications.argoproj.io`).
+- This limit covers this tool only, not the rest of what your AI app can do.
 - It can be wrong. Read the proof before you run the fix.
 
-### Optional: let the cluster enforce it too
-
-Kubernetes has a built-in `view` role that cannot read Secrets or change anything. A cluster
-admin can give it to a separate user, for one namespace:
+For a second lock, give `kubectl` a login with Kubernetes' built-in `view` role:
 
 ```bash
 kubectl create rolebinding why-view --clusterrole=view --user=<user> -n <namespace>
 ```
 
-Point `kubectl` at that user's login before you ask. With it, the helper cannot list nodes,
-namespaces or Argo CD Applications, so name the namespace in your question.
+With that login it cannot list nodes, namespaces or Argo CD Applications, so name the namespace.
 
-## How well does it work?
+## Try it and report
 
-In a [small test](../evals/README.md) on 12 broken-app cases, Claude with read-only `kubectl`
-found the right cause every time. That test used one small app and one model, so treat it as
+[Practice apps and test report](https://github.com/VenkatRamReddyjeggari/agentic-devops-platform/blob/main/incident-helper/practice/README.md). In a [small test](https://github.com/VenkatRamReddyjeggari/agentic-devops-platform/blob/main/evals/README.md) on
+12 broken apps it found the right cause every time (one app, one model), so treat that as
 encouraging, not proof.
