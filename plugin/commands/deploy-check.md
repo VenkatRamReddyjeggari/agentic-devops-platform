@@ -18,6 +18,6 @@ Finish with:
 DEPLOY CHECK: <chart> → <env>
 Result:  GO / NO-GO
 Risks:   ...
-Rollback: helm rollback <release> <previous-revision> -n <namespace>
+Rollback: revert the commit in Git if Argo CD deploys it (dev does), else helm rollback <release> <previous-revision> -n <namespace>
 ```
 Do not deploy. A human runs the deploy after reading this.

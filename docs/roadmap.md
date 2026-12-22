@@ -28,7 +28,7 @@ agentic DevOps in late 2026. Phase 1 (live AWS test, 8/8 passed) is done; see
 | ~~No observability~~ Done in Phase 3 Step A for dev: `/metrics`, JSON logs, metrics-server, kube-prometheus-stack, SLO + burn-rate alerts. Prod still lacks metrics-server | `app/app.py`, `terraform/envs/dev/monitoring.tf` |
 | Release pushes an image that was never scanned; `provenance: false`; no SBOM or signing | `.github/workflows/release.yml` |
 | No `terraform plan` on PRs (CLAUDE.md requires it), no tflint/checkov in CI | `.github/workflows/ci.yml` |
-| Agent allow-rule `kubectl get:*` also allows `kubectl get secret -o yaml` | `.claude/settings.json:12` |
+| ~~Agent allow-rule `kubectl get:*` also allows reading Secrets~~ Done: the guard hook blocks it, including `--raw` API paths | `.claude/hooks/guard-destructive.sh` |
 | Agent has no live read-only ops tools (only GitHub MCP), so triage cannot see the cluster | `.mcp.json` |
 | No EKS access entries beyond the creator; no read-only role for team or agent | `terraform/modules/eks/main.tf` |
 | No core add-ons: metrics-server, Load Balancer Controller, Karpenter/Auto Mode | `terraform/modules/eks/main.tf` |
