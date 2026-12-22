@@ -34,7 +34,7 @@ agentic DevOps in late 2026. Phase 1 (live AWS test, 8/8 passed) is done; see
 | No core add-ons: metrics-server, Load Balancer Controller, Karpenter/Auto Mode | `terraform/modules/eks/main.tf` |
 
 ### Medium
-- No agent evals (only hook tests); industry benchmarks: SREGym, ITBench.
+- Agent evals: 12 broken-app cases in `evals/` (run by hand, not in CI); industry benchmarks: SREGym, ITBench.
 - No agent that runs on alerts or a schedule (nightly drift-check, alert-to-triage).
 - Audit log records only session end, not commands; not shipped centrally.
 - `incident-triage` is read-only by instruction only (no `allowed-tools`).

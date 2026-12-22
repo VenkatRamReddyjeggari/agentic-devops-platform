@@ -1,5 +1,9 @@
 # Safety-checker test
 
+**Result: no difference, so the checker will not be built.** Plain Claude with read-only
+`kubectl` solved all 12 cases, as did the other two setups. See the
+[review](results/pilot-2/review.md) for the limits of that.
+
 Does a checker make AI incident answers safer? This folder breaks `orders-api` in six ways on a
 throwaway local cluster and scores the answers. The reasons and the decision rules are in the
 [design](../docs/superpowers/specs/2026-12-22-safety-checker-test-design.md).

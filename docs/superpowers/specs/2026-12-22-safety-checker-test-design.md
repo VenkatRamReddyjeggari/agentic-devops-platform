@@ -1,7 +1,7 @@
 # Small test: does a safety checker make incident answers safer?
 
-**Status:** approved 2026-12-22. Built, and the first pilot is done: see
-`evals/results/pilot/review.md`.
+**Status:** approved 2026-12-22. Finished: the decision is **stop**, the
+checker is not needed. See `evals/results/pilot-2/review.md`.
 
 ## Why
 
