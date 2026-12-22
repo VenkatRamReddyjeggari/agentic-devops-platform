@@ -43,7 +43,7 @@ spec:
           image: IMAGE
           imagePullPolicy: IfNotPresent
           command: ["python3", "-u", "-c"]
-          args: ["print('building the daily sales report'); rows = [bytes(1000000) for _ in range(500)]"]
+          args: ["print('building the daily sales report'); rows = [b'x' * 1000000 for _ in range(500)]"]
           resources:
             requests: {cpu: 10m, memory: 32Mi}
             limits: {memory: 64Mi}
