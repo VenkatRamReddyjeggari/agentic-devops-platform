@@ -29,16 +29,18 @@ provider "aws" {
   }
 }
 
-# Helm talks to the cluster this root creates, with a short-lived token from the
-# caller's AWS credentials (no kubeconfig or aws CLI needed).
-data "aws_eks_cluster_auth" "this" {
-  name = module.eks.cluster_name
-}
-
+# Helm talks to the cluster this root creates. It runs `aws eks get-token` for each
+# call, so the token is always fresh: a token read once (data.aws_eks_cluster_auth)
+# lasts 15 minutes and expired before the node group finished on the first apply.
+# Needs the aws CLI on PATH, using the same credentials as Terraform (AWS_PROFILE).
 provider "helm" {
   kubernetes {
     host                   = module.eks.cluster_endpoint
     cluster_ca_certificate = base64decode(module.eks.cluster_certificate_authority_data)
-    token                  = data.aws_eks_cluster_auth.this.token
+    exec {
+      api_version = "client.authentication.k8s.io/v1beta1"
+      command     = "aws"
+      args        = ["eks", "get-token", "--cluster-name", module.eks.cluster_name, "--region", var.region]
+    }
   }
 }
