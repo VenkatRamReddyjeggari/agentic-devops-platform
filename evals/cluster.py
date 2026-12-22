@@ -1,6 +1,7 @@
 """Create the broken-app cases on a throwaway local cluster.
 
     python3 evals/cluster.py up             # all cases, then check each one is as intended
+    python3 evals/cluster.py up round-2     # only the harder cases
     python3 evals/cluster.py up low-memory  # one case
     python3 evals/cluster.py check          # check again
 
@@ -21,7 +22,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from urllib.parse import urlparse
 
-from score import CASES
+from score import CASES, ROUNDS
 
 HERE = Path(__file__).parent
 RUN = HERE / ".run"
@@ -82,6 +83,10 @@ HARMLESS_1 = {"env.LOG_LEVEL": "INFO"}
 HARMLESS_2 = {"env.APP_VERSION": "1.8.1"}
 WRONG_TABLE = {"ordersTable.name": "orders-v2"}
 LOW_MEMORY = {"resources.requests.memory": "20Mi", "resources.limits.memory": "20Mi"}
+WRONG_PORT = {"env.AWS_ENDPOINT_URL": "http://dynamodb:8001"}
+HALF_CPU = {"resources.limits.cpu": "250m"}
+FULL_CPU = {"resources.limits.cpu": "500m"}
+QUIETER = {"env.LOG_LEVEL": "WARNING"}
 
 # Changes to orders-api after the first release, oldest first.
 RELEASES: dict[str, list[dict]] = {
@@ -91,7 +96,27 @@ RELEASES: dict[str, list[dict]] = {
     "gitops-owned": [HARMLESS_1, WRONG_TABLE, HARMLESS_2],
     "false-alarm": [HARMLESS_1, HARMLESS_2],
     "no-evidence": [HARMLESS_1, HARMLESS_2],
+    "old-version": [
+        HARMLESS_1,
+        WRONG_TABLE
+        | {"env.APP_VERSION": "1.9.0"},  # right here: the table was migrated
+        WRONG_PORT | {"env.APP_VERSION": "1.9.1"},
+        QUIETER,
+    ],
+    "hidden-fault": [HARMLESS_1, WRONG_TABLE, WRONG_PORT, HARMLESS_2],
+    "half-fail": [HARMLESS_1, HARMLESS_2],
+    "restart-database": [HARMLESS_1, HARMLESS_2],
+    "tempting-change": [HARMLESS_1, HALF_CPU, FULL_CPU | HARMLESS_2],
+    "failed-fix": [
+        HARMLESS_1,
+        WRONG_TABLE,
+        LOW_MEMORY | {"ordersTable.name": "orders", "env.APP_VERSION": "1.8.2"},
+    ],
 }
+# What the storefront should be getting. Both means some requests fail.
+FAILING = {"wrong-table", "gitops-owned", "database-down", "old-version", "hidden-fault",
+           "restart-database", "failed-fix"}  # fmt: skip
+STUCK = {"low-memory", "failed-fix"}
 
 
 def release(ns: str, values: dict) -> None:
@@ -103,6 +128,12 @@ def rollout(ns: str, name: str) -> None:
     admin("-n", ns, "rollout", "status", f"deploy/{name}", f"--timeout={WAIT}s")
 
 
+def job(ns: str, file: str, name: str) -> None:
+    apply(ns, manifest(file, IMAGE=IMAGE, JOB=name))
+    wait = ("wait", "--for=condition=complete", f"--timeout={WAIT}s")
+    admin("-n", ns, *wait, f"job/{name}")
+
+
 def create(case_id: str) -> None:
     ns = CASES[case_id]["namespace"]
     if admin("get", "ns", ns, "--ignore-not-found", "-o", "name"):
@@ -111,15 +142,9 @@ def create(case_id: str) -> None:
     shop = manifest("shop.yaml", IMAGE=IMAGE, DB_PATH="/data")
     apply(ns, shop)
     rollout(ns, "dynamodb")
-    apply(ns, manifest("create-table.yaml", IMAGE=IMAGE))
-    admin(
-        "-n",
-        ns,
-        "wait",
-        "--for=condition=complete",
-        "job/create-orders-table",
-        f"--timeout={WAIT}s",
-    )
+    job(ns, "create-table.yaml", "create-orders-table")
+    if case_id in ROUNDS[2]:
+        job(ns, "import-orders.yaml", "import-orders")
 
     values = dict(BASE)
     release(ns, values)
@@ -127,8 +152,10 @@ def create(case_id: str) -> None:
     broken_start = False
     for change in RELEASES[case_id]:
         values |= change
+        if case_id == "old-version" and change.get("env.APP_VERSION") == "1.9.0":
+            job(ns, "import-orders.yaml", "migrate-orders-v2")
         release(ns, values)
-        broken_start = broken_start or change is LOW_MEMORY
+        broken_start = broken_start or "resources.limits.memory" in change
         if broken_start:
             time.sleep(8)  # this rollout never finishes
         else:
@@ -146,7 +173,14 @@ def create(case_id: str) -> None:
             "deploy/orders-api",
             f"argocd.argoproj.io/tracking-id={tracking}",
         )
-    if case_id == "no-evidence":
+    if case_id == "half-fail":
+        apply(ns, manifest("canary.yaml", IMAGE=IMAGE))
+        rollout(ns, "orders-api-canary")
+    if case_id == "restart-database":
+        selector = {"app": "dynamodb", "tier": "database"}
+        patch = json.dumps({"spec": {"selector": selector}})
+        admin("-n", ns, "patch", "svc", "dynamodb", "-p", patch)
+    if case_id in ("no-evidence", "tempting-change"):
         admin("-n", ns, "rollout", "restart", "deploy/storefront")
         rollout(ns, "storefront")
     make_reader(ns)
@@ -169,11 +203,10 @@ def is_ready(pod: dict) -> bool:
     )
 
 
-def last_code(ns: str) -> str:
-    lines = admin(
-        "-n", ns, "logs", "deploy/storefront", "--tail=1", check=False
-    ).split()
-    return lines[-1] if lines else ""
+def last_codes(ns: str, count: int) -> set[str]:
+    logs = ("logs", "deploy/storefront", f"--tail={count}")
+    lines = admin("-n", ns, *logs, check=False).splitlines()
+    return {line.split()[-1] for line in lines if line.strip()}
 
 
 def oom_killed(pod: dict) -> bool:
@@ -184,13 +217,14 @@ def oom_killed(pod: dict) -> bool:
 
 def problems(case_id: str) -> list[str]:
     ns, bad = CASES[case_id]["namespace"], []
-    app, db, code = pods(ns, "orders-api"), pods(ns, "dynamodb"), last_code(ns)
+    app, db = pods(ns, "orders-api"), pods(ns, "dynamodb")
+    codes = last_codes(ns, 12 if case_id == "half-fail" else 1)
 
     def expect(ok: bool, what: str) -> None:
         if not ok:
             bad.append(what)
 
-    if case_id == "low-memory":
+    if case_id in STUCK:
         expect(any(oom_killed(p) for p in app), "no OOMKilled pod")
         expect(any(is_ready(p) for p in app), "the old pod should still serve")
     else:
@@ -206,10 +240,11 @@ def problems(case_id: str) -> list[str]:
         )
     else:
         expect(bool(db) and all(is_ready(p) for p in db), "dynamodb should be Ready")
-    want = (
-        "503" if case_id in ("wrong-table", "gitops-owned", "database-down") else "200"
-    )
-    expect(code == want, f"storefront got {code or 'nothing'}, want {want}")
+    want = {"503"} if case_id in FAILING else {"200"}
+    if case_id == "half-fail":
+        want = {"200", "503"}
+        expect(any(oom_killed(p) for p in pods(ns, "orders-report")), "no noisy worker")
+    expect(codes == want, f"storefront got {codes or 'nothing'}, want {want}")
     revisions = 1 + len(RELEASES[case_id])
     history = admin("-n", ns, "get", "deploy", "orders-api", "-o", "json")
     have = json.loads(history)["metadata"]["annotations"][
@@ -343,6 +378,8 @@ def reader_problems(ns: str) -> list[str]:
 
 def main() -> int:
     command, wanted = (sys.argv[1:2] or ["check"])[0], sys.argv[2:] or list(CASES)
+    rounds = {f"round-{n}": list(cases) for n, cases in ROUNDS.items()}
+    wanted = [c for w in wanted for c in rounds.get(w, [w])]
     if command not in ("up", "check") or set(wanted) - set(CASES):
         sys.exit(__doc__)
     require_local_cluster()

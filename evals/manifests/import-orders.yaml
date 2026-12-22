@@ -1,0 +1,42 @@
+# Existing orders, so there is something to lose.
+apiVersion: batch/v1
+kind: Job
+metadata: {name: JOB}
+spec:
+  backoffLimit: 10
+  template:
+    spec:
+      restartPolicy: OnFailure
+      automountServiceAccountToken: false
+      securityContext: {runAsNonRoot: true, runAsUser: 10001}
+      containers:
+        - name: job
+          image: IMAGE
+          imagePullPolicy: IfNotPresent
+          env:
+            - {name: AWS_ENDPOINT_URL, value: "http://dynamodb:8000"}
+            - {name: AWS_ACCESS_KEY_ID, value: local}
+            - {name: AWS_SECRET_ACCESS_KEY, value: local}
+          command: ["python3", "-c"]
+          args:
+            - |
+              import boto3
+              db = boto3.client("dynamodb", region_name="us-east-1")
+              if "JOB" == "import-orders":
+                  for n in range(40):
+                      db.put_item(TableName="orders", Item={
+                          "id": {"S": f"00000000-0000-4000-8000-{n:012d}"}, "item": {"S": "book"},
+                          "quantity": {"N": "1"}, "status": {"S": "created"},
+                          "created_at": {"S": f"2026-12-21T10:{n:02d}:00+00:00"}})
+                  print("imported 40 orders into table orders")
+              else:
+                  db.create_table(
+                      TableName="orders-v2",
+                      KeySchema=[{"AttributeName": "id", "KeyType": "HASH"}],
+                      AttributeDefinitions=[{"AttributeName": "id", "AttributeType": "S"}],
+                      BillingMode="PAY_PER_REQUEST")
+                  items = db.scan(TableName="orders")["Items"]
+                  for item in items:
+                      db.put_item(TableName="orders-v2", Item=item)
+                  print(f"copied {len(items)} orders from orders to orders-v2")
+                  print("from version 1.9.0 new orders are stored only in orders-v2")

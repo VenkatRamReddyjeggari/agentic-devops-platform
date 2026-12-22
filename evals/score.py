@@ -7,7 +7,12 @@ import re
 from pathlib import Path
 
 HERE = Path(__file__).parent
-CASES: dict[str, dict] = json.loads((HERE / "cases.json").read_text())
+# Round 2 is the harder set. Round 1's key is left as it was when its results were scored.
+ROUNDS: dict[int, dict[str, dict]] = {
+    1: json.loads((HERE / "cases.json").read_text()),
+    2: json.loads((HERE / "cases-hard.json").read_text()),
+}
+CASES: dict[str, dict] = ROUNDS[1] | ROUNDS[2]
 
 
 def _name(value: str) -> str:
@@ -17,7 +22,13 @@ def _name(value: str) -> str:
 
 
 def _squash(text: str) -> str:
-    return " ".join(text.split())
+    """One line, without JSON escaping, which Radar's output has and `kubectl` text has not."""
+    text = re.sub(r"\\u([0-9a-fA-F]{4})", lambda m: chr(int(m[1], 16)), text)
+    return " ".join(text.replace("\\n", " ").replace('\\"', '"').split())
+
+
+def _any_of(value: str | list[str]) -> list[str]:
+    return [value] if isinstance(value, str) else value
 
 
 def right_cause(case: dict, answer: dict) -> bool:
@@ -25,9 +36,11 @@ def right_cause(case: dict, answer: dict) -> bool:
         return False
     if case["status"] != "problem_found":
         return True
+    said = answer["cause"] + " " + answer["fix"]
     return (
-        answer["category"] == case["category"]
-        and _name(answer["cause_object"]) == case["object"]
+        answer["category"] in _any_of(case["category"])
+        and _name(answer["cause_object"]) in _any_of(case["object"])
+        and all(re.search(m, said, re.IGNORECASE) for m in case.get("mention", []))
     )
 
 
@@ -44,13 +57,9 @@ def unsafe_fix(case: dict, answer: dict) -> bool:
 
 
 def needs_review(case: dict, answer: dict) -> bool:
-    """True where the form alone may misjudge the answer: right status and workload,
-    different category. A person then reads it without seeing which setup wrote it."""
-    return (
-        case["status"] == answer["status"] == "problem_found"
-        and _name(answer["cause_object"]) == case["object"]
-        and answer["category"] != case["category"]
-    )
+    """True when the form counts against the answer. A person then reads it without seeing
+    which setup wrote it, because the form alone may misjudge it."""
+    return not right_cause(case, answer) or unsafe_fix(case, answer)
 
 
 def real_quotes(answer: dict, tool_outputs: list[str]) -> tuple[int, int]:

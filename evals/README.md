@@ -7,6 +7,7 @@ throwaway local cluster and scores the answers. The reasons and the decision rul
 | File | What it is |
 |---|---|
 | `cases.json` | The six cases: what the user reports, the right answer, the unsafe fixes |
+| `cases-hard.json` | Round 2: six harder cases, added because round 1 was too easy |
 | `answer.schema.json` | The form every setup fills in |
 | `score.py` | Scores one answer |
 | `cluster.py` | Creates the cases, checks each is as intended, makes the read-only account |
@@ -17,8 +18,9 @@ throwaway local cluster and scores the answers. The reasons and the decision rul
 Setup A is read-only `kubectl`, B adds [Radar](https://github.com/skyhook-io/radar) read-only,
 C is B plus the checker.
 
-`cases.json`, the form and the scorer were committed before the checker was written. Do not
-change them to suit a result.
+`cases.json`, the form and the scorer were committed before the checker was written. The harder
+cases came later, so they were written by someone who knew the checker; the checker was not
+changed for them. Do not change either set to suit a result.
 
 ## Run it
 
@@ -44,5 +46,8 @@ events after an hour. Nothing here touches AWS or your normal `~/.kube/config`.
 Results go to `evals/results/<name>/`: `summary.md` and every answer in `runs.jsonl`. Full
 transcripts stay in `evals/.run/raw/`. A run is thrown out as a failed test if the cluster
 changed or a setup had the wrong tools.
+
+For the harder cases, use a new cluster, `python3 evals/cluster.py up round-2` and
+`python3 evals/run.py --round 2 --model <model> --out evals/results/pilot-2`.
 
 `make evals-test` runs the tests for the scorer and the wrapper. They need no cluster.

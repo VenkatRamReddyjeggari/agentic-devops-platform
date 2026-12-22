@@ -25,7 +25,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import cluster
-from score import CASES, score
+from score import CASES, ROUNDS, score
 
 HERE = Path(__file__).parent
 SETUPS = ("A", "B", "C")
@@ -221,6 +221,7 @@ def main() -> int:
         description=__doc__, formatter_class=argparse.RawTextHelpFormatter
     )
     parser.add_argument("--repeat", type=int, default=1)
+    parser.add_argument("--round", type=int, choices=list(ROUNDS), default=1)
     parser.add_argument("--case", action="append", choices=list(CASES))
     parser.add_argument("--setup", action="append", choices=SETUPS)
     parser.add_argument("--model", required=True, help="the same model for every setup")
@@ -228,7 +229,7 @@ def main() -> int:
     parser.add_argument("--parallel", type=int, default=4)
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
-    cases, setups = args.case or list(CASES), args.setup or list(SETUPS)
+    cases, setups = args.case or list(ROUNDS[args.round]), args.setup or list(SETUPS)
     results_file = args.out / "runs.jsonl"
     if results_file.exists():
         sys.exit(f"{results_file} exists; every run is kept, so choose a new --out")
