@@ -26,10 +26,10 @@ claude plugin install incident-helper@agentic-devops
 In Claude Code:
 
 ```text
-/why orders are failing in the shop namespace
+/incident-helper:why orders are failing in the shop namespace
 ```
 
-The long name is `/incident-helper:why`. Claude Code asks you to approve the tool the first
+Type the full name; a bare `/why` is not recognised. Claude Code asks you to approve the tool the first
 time. It uses the cluster `kubectl` currently points at and names it in the answer, so check
 that line.
 
