@@ -223,3 +223,10 @@ def test_a_bad_line_gets_an_error_and_the_server_keeps_going(line):
     first, second = [json.loads(x) for x in done.stdout.splitlines()]
     assert first["error"]["code"] in (-32700, -32600)
     assert second == {"jsonrpc": "2.0", "id": 1, "result": {}}
+
+
+@pytest.mark.parametrize("name", ["app", "apps", "application", "applications"])
+def test_argo_objects_need_the_full_name(name):
+    # another tool may own the short name, and its objects may hold private data
+    assert refusal(["get", name, "-n", "x"])
+    assert refusal(["get", f"{name}.argoproj.io", "-n", "x"]) is None
