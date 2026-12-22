@@ -93,6 +93,7 @@ appears.
 
 ```bash
 TF="terraform -chdir=terraform/envs/dev"
+export DOCKER_CONFIG=$(mktemp -d)          # see below
 $TF init                                   # or with -backend-config, see step 2
 $TF plan -var 'api_allowed_cidrs=["<your-ip>/32"]' -out=dev.plan
 $TF apply dev.plan
@@ -100,8 +101,13 @@ $TF apply dev.plan
 
 One apply creates the VPC, the EKS cluster and nodes, the orders table and its IRSA role,
 **Argo CD**, and the Argo CD Application for orders-api. EKS takes roughly 15–20 minutes.
-Terraform reaches the new cluster with a token from your AWS credentials, so your IP must
-be in `api_allowed_cidrs`.
+Terraform reaches the new cluster with `aws eks get-token` (the aws CLI must be installed),
+so your IP must be in `api_allowed_cidrs`.
+
+The monitoring chart comes from an OCI registry (ghcr.io). Helm reads your Docker
+settings for registry logins, and on a Mac they often name a `docker-credential-osxkeychain`
+helper that is not installed, which fails the apply. The chart is public, so an empty
+`DOCKER_CONFIG` for that shell is enough.
 
 The Application points Argo CD at `charts/orders-api` plus `orders-api/values-dev.yaml`,
 both on `env/dev`, and injects the ECR repository URL, the IRSA

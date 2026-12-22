@@ -3,7 +3,8 @@
 Based on a read-only audit of the whole repo plus research into how the industry builds
 agentic DevOps in late 2026. Phase 1 (live AWS test, 8/8 passed) is done; see
 [live-test.md](live-test.md). Phase 2 (first real cluster) is done; see
-[Phase 2 results](#phase-2-results-2026-12-21).
+[Phase 2 results](#phase-2-results-2026-12-21). Phase 3 (observability in dev) is done; see
+[Phase 3 results](#phase-3-results-2026-12-22).
 
 ## Strengths
 
@@ -93,6 +94,34 @@ Lessons, each now fixed in code or documented:
   tag, and `gitops_revision` defaults to `env/dev`.
 - **Deletion protection blocks destroy.** Turn it off on the dev table first
   ([operations](operations.md#tear-down)).
+
+## Phase 3 results (2026-12-22)
+
+**Passed end to end** on a fresh dev cluster: the new image served `/metrics`, Prometheus
+scraped it, Grafana showed the dashboard and the SLO alert fired and cleared.
+
+| Step | Outcome |
+|---|---|
+| Release | PR merge built the image with `/metrics`; chart 0.3.0 copied to `env/dev` |
+| Dev apply | `70 to add`; finished on a second plan/apply (token and Docker fixes below) |
+| Monitoring | 7 pods `Running`; ServiceMonitor and PrometheusRule synced by Argo CD; target `up` |
+| `/metrics` | 1 POST → `201`, 1 unknown id → `route="/orders/<order_id>",status="404"`, 5 lists → `200`; `orders_created_total 1.0` |
+| Logs | JSON lines with `request_id`, `route`, `status`, `duration_ms` |
+| `kubectl top` | Worked after opening port 10251 (below) |
+| Grafana | Dashboard loaded after raising its memory (below) |
+| Alert | `OrdersApiDown` went Pending → Firing with no pods; Argo CD restored the pod |
+| Destroy | `71 destroyed` over two runs (a network timeout in between); nothing left |
+
+Lessons, each now fixed in code or documented:
+
+- **The EKS metrics-server add-on listens on 10251**, but the upstream module opens only
+  4443. The eks module now adds the rule when `enable_metrics_server` is on.
+- **Grafana needs more than 256Mi**; it was `OOMKilled` on first login. Now 512Mi.
+- **A token read once lasts 15 minutes.** The first apply outlived it before the Helm
+  releases ran. The Helm provider now runs `aws eks get-token` per call.
+- **Helm OCI pulls read Docker's credential helper.** On a Mac without
+  `docker-credential-osxkeychain`, use an empty `DOCKER_CONFIG`
+  ([deployment](deployment.md#5-create-dev)).
 
 ## Facts checked on official pages (2026-12-20)
 

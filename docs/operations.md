@@ -57,9 +57,16 @@ an error budget of 0.5 %, about 3.6 hours of full outage a month. Rules live in
 | `OrdersApiDown` | No pod scraped for 5 m | critical | `kubectl get pods,endpoints -n orders-api`; Argo CD app health |
 
 Alertmanager has no receiver yet (no Slack or PagerDuty), so alerts show only in the
-Prometheus and Alertmanager UIs. Test one: scale to zero
-(`kubectl scale deploy/orders-api -n orders-api --replicas=0`; Argo CD self-heal puts it back
-within minutes, so `OrdersApiDown` may not reach 5 m; pause auto-sync in the Argo CD UI to see it fire).
+Prometheus and Alertmanager UIs. To test `OrdersApiDown`, pause Argo CD's auto-sync
+first (self-heal would bring the pod back within seconds), scale the deployment to 0
+replicas, and watch http://localhost:9090/alerts: Pending after about 1 m, Firing after
+about 6 m. Turning sync back on restores the replica count from git:
+
+```bash
+kubectl patch application orders-api -n argocd --type merge -p '{"spec":{"syncPolicy":{"automated":null}}}'
+# ...scale to 0 and wait for Firing...
+kubectl patch application orders-api -n argocd --type merge -p '{"spec":{"syncPolicy":{"automated":{"prune":true,"selfHeal":true}}}}'
+```
 
 ## Health
 
@@ -101,6 +108,11 @@ but answers order requests with 503, so watch logs for `DynamoDB call failed`.
 | Node group `CREATE_FAILED`: `not eligible for Free Tier` | The AWS account is on the Free plan, which only launches free-tier instance types | `aws autoscaling describe-scaling-activities` for the node group's ASG | Upgrade the account to the Paid plan (root user, Billing), then plan and apply again; the failed node group is replaced |
 | Prometheus target for orders-api missing | ServiceMonitor not created, or the monitoring stack isn't installed | `kubectl get servicemonitor -n orders-api`; `kubectl get pods -n monitoring` | Check `metrics.serviceMonitor.enabled` in the Argo CD app; apply Terraform with `enable_monitoring=true` |
 | Argo CD: `no matches for kind ServiceMonitor` | Monitoring CRDs not installed yet | `kubectl get crd servicemonitors.monitoring.coreos.com` | Apply Terraform (it installs the stack before the app) or set `enable_monitoring=false` |
+| `kubectl top`: `Metrics API not available`; `kubectl get apiservice v1beta1.metrics.k8s.io` → `FailedDiscoveryCheck` | API server can't reach metrics-server (the EKS add-on listens on 10251) | `kubectl get deploy metrics-server -n kube-system -o jsonpath='{.spec.template.spec.containers[0].ports}'` | The eks module opens 10251 when `enable_metrics_server` is on; apply it |
+| Grafana page won't load; port-forward says `connection reset by peer` | Grafana `OOMKilled` | `kubectl get pods -n monitoring -l app.kubernetes.io/name=grafana -o jsonpath='{..lastState.terminated.reason}'` | Raise `grafana.resources.limits.memory` in `monitoring.tf` (512Mi now) |
+| Apply: `could not download chart ... docker-credential-osxkeychain` | Helm uses your Docker settings for the OCI registry | The error text | `export DOCKER_CONFIG=$(mktemp -d)` in that shell, then plan and apply again |
+| Apply: `Kubernetes cluster unreachable: the server has asked for the client to provide credentials` | An expired 15-minute token (older code) or the aws CLI missing | `aws eks get-token --cluster-name platform-dev` | Install the aws CLI; plan and apply again |
+| Destroy stops with `read: operation timed out` | Laptop lost its connection to the API for a moment | (none) | Run destroy again; it continues |
 | Pods `Pending` | No node capacity | `kubectl describe pod`, node group size | Raise node group max, or lower requests |
 | Rollout stuck | New pods never ready | `kubectl rollout status`, readiness | Fix config, or `helm rollback` |
 
