@@ -1,0 +1,27 @@
+# What the AI may do: read these kinds in one namespace. No Secrets, exec or changes.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: triage-reader}
+rules:
+  - apiGroups: [""]
+    resources: [pods, pods/log, events, services, endpoints, configmaps, replicationcontrollers, persistentvolumeclaims]
+    verbs: [get, list, watch]
+  - apiGroups: [apps]
+    resources: [deployments, replicasets, statefulsets, daemonsets, controllerrevisions]
+    verbs: [get, list, watch]
+  - apiGroups: [batch]
+    resources: [jobs, cronjobs]
+    verbs: [get, list, watch]
+  - apiGroups: [autoscaling, policy, networking.k8s.io, discovery.k8s.io, events.k8s.io, metrics.k8s.io]
+    resources: [horizontalpodautoscalers, poddisruptionbudgets, ingresses, networkpolicies, endpointslices, events, pods]
+    verbs: [get, list, watch]
+  - apiGroups: [argoproj.io]
+    resources: [applications]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: triage-reader}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: triage-reader}
+subjects:
+  - {apiGroup: rbac.authorization.k8s.io, kind: User, name: triage-reader-NAMESPACE}

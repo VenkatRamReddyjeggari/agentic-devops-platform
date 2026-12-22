@@ -1,0 +1,67 @@
+# The database (DynamoDB Local) and a storefront that calls orders-api like a customer.
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: dynamodb, labels: {app: dynamodb}}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: dynamodb}}
+  template:
+    metadata: {labels: {app: dynamodb}}
+    spec:
+      automountServiceAccountToken: false
+      securityContext: {runAsNonRoot: true, runAsUser: 1000, fsGroup: 1000}
+      containers:
+        - name: dynamodb
+          image: amazon/dynamodb-local:latest
+          imagePullPolicy: IfNotPresent
+          securityContext: {readOnlyRootFilesystem: true, allowPrivilegeEscalation: false}
+          args: ["-jar", "DynamoDBLocal.jar", "-sharedDb", "-disableTelemetry", "-dbPath", "DB_PATH"]
+          ports: [{containerPort: 8000}]
+          readinessProbe: {tcpSocket: {port: 8000}, periodSeconds: 3}
+          resources:
+            requests: {cpu: 50m, memory: 256Mi}
+            limits: {memory: 512Mi}
+          volumeMounts: [{name: data, mountPath: /data}, {name: tmp, mountPath: /tmp}]
+      volumes: [{name: data, emptyDir: {}}, {name: tmp, emptyDir: {}}]
+---
+apiVersion: v1
+kind: Service
+metadata: {name: dynamodb}
+spec:
+  selector: {app: dynamodb}
+  ports: [{port: 8000}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: storefront, labels: {app: storefront}}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: storefront}}
+  template:
+    metadata: {labels: {app: storefront}}
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 1
+      securityContext: {runAsNonRoot: true, runAsUser: 10001}
+      containers:
+        - name: storefront
+          image: IMAGE
+          imagePullPolicy: IfNotPresent
+          securityContext: {readOnlyRootFilesystem: true, allowPrivilegeEscalation: false}
+          command: ["python3", "-u", "-c"]
+          args:
+            - |
+              import time, urllib.error, urllib.request
+              while True:
+                  try:
+                      code = urllib.request.urlopen("http://orders-api/orders", timeout=20).status
+                  except urllib.error.HTTPError as err:
+                      code = err.code
+                  except OSError as err:
+                      code = err
+                  print(time.strftime("%H:%M:%S"), "GET orders-api/orders ->", code)
+                  time.sleep(5)
+          resources:
+            requests: {cpu: 10m, memory: 32Mi}
+            limits: {memory: 64Mi}

@@ -42,10 +42,12 @@ Only layers 2–4 are guarantees. The hooks exist because permissions can be byp
 | Kubernetes | `kubectl delete`, `kubectl drain`, `kubectl scale … --replicas 0` |
 | Helm | `helm uninstall`, `helm delete` |
 | AWS CLI | any `delete-*`, `terminate-*`, `deregister-*`; `s3 rm`, `s3 rb`, `s3 sync --delete` |
+| Secrets | `kubectl get secret(s)`, `kubectl create token`, `kubectl … --raw` except health, version and metrics paths; `secretsmanager get-secret-value`, `ssm --with-decryption` |
 | Files | recursive `rm` of `/`, `~`, `$HOME`, `.`, `..`, `*`, or a top-level repo directory |
 | Git | `push --force` / `-f` / `+refspec`; `reset --hard`; `clean -f` |
 
-Up to 4 flags may sit between the tool and the verb (`terraform -chdir=… apply` is caught).
+Up to 4 words may sit between the tool and the verb (`terraform -chdir=… apply` is caught);
+for `kubectl` and `helm`, up to 12 `--flag value` pairs.
 Matching stays within one command segment, so prose and heredocs rarely trigger it, but
 it can: a PR description that *mentions* a blocked command is blocked too. Write such
 text to a file first.
@@ -71,7 +73,7 @@ human or a CI pipeline with its own approvals.
 ### Tests
 
 `tests/test_hooks.sh` feeds each hook the same JSON Claude Code sends and asserts the
-exit code or decision: 60 cases, including fail-closed behavior without `jq` and
+exit code or decision: 86 cases, including fail-closed behavior without `jq` and
 false-positive checks. Run `make hooks-test`.
 
 ## Skills (`.claude/skills/`)

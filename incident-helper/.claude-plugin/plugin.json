@@ -1,0 +1,10 @@
+{
+  "name": "incident-helper",
+  "version": "0.1.0",
+  "description": "Ask why an app on Kubernetes is broken. Investigates with read-only kubectl and proposes one fix for you to run. Logs and settings it reads are sent to Claude.",
+  "author": {
+    "name": "Venkat Ram Reddy"
+  },
+  "license": "MIT",
+  "keywords": ["kubernetes", "incident", "troubleshooting", "sre"]
+}

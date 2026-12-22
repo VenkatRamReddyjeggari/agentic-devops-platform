@@ -1,0 +1,16 @@
+# Only the Argo CD Application type, so one can exist. No Argo CD runs in the test.
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata: {name: applications.argoproj.io}
+spec:
+  group: argoproj.io
+  scope: Namespaced
+  names: {kind: Application, listKind: ApplicationList, plural: applications, singular: application, shortNames: [app, apps]}
+  versions:
+    - name: v1alpha1
+      served: true
+      storage: true
+      schema: {openAPIV3Schema: {type: object, x-kubernetes-preserve-unknown-fields: true}}
+      additionalPrinterColumns:
+        - {name: Sync Status, type: string, jsonPath: .status.sync.status}
+        - {name: Health Status, type: string, jsonPath: .status.health.status}

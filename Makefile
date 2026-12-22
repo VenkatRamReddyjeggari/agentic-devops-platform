@@ -1,6 +1,6 @@
-.PHONY: check test smoke tf-check helm-check hooks-test plugin
+.PHONY: check test smoke tf-check helm-check hooks-test plugin evals-test helper-test evals-cluster checker-pilot
 
-check: test smoke tf-check helm-check hooks-test
+check: test smoke tf-check helm-check hooks-test evals-test helper-test
 
 test:
 	cd app && pytest -q
@@ -32,3 +32,22 @@ hooks-test:
 
 plugin:
 	bash scripts/build-plugin.sh
+
+evals-test:
+	pytest -q evals/tests
+
+helper-test:
+	pytest -q incident-helper/tests
+
+# A throwaway cluster with its own kubeconfig; ~/.kube/config is not touched.
+EVAL_IMAGE := orders-api:4f1c2d9
+evals-cluster:
+	mkdir -p evals/.run
+	docker build -t $(EVAL_IMAGE) app
+	kind create cluster --name checker-test --kubeconfig evals/.run/admin.kubeconfig
+	kind load docker-image $(EVAL_IMAGE) --name checker-test
+	EVAL_IMAGE=$(EVAL_IMAGE) python3 evals/cluster.py up
+
+# Spends AI usage: 6 cases x 3 setups.
+checker-pilot:
+	python3 evals/run.py --model $(MODEL) --repeat 1 --out evals/results/pilot
