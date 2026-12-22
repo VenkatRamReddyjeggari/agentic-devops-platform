@@ -7,6 +7,7 @@ engineering work behind code-enforced guardrails.
 | Document | Read it when you want to… |
 |---|---|
 | [Architecture](architecture.md) | Understand the whole system, how a request flows, and why it is built this way |
+| [How it works](how-it-works.md) | See the diagram, the guardrails and the design decisions |
 | [orders-api reference](api.md) | Call the API, or change the service |
 | [Infrastructure](infrastructure.md) | Understand or change the Terraform (VPC, EKS, DynamoDB, IAM) |
 | [Deployment guide](deployment.md) | Stand the platform up in AWS and deploy the app, from an empty account |
