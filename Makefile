@@ -1,6 +1,6 @@
-.PHONY: check test smoke tf-check helm-check hooks-test plugin evals-test evals-cluster checker-pilot
+.PHONY: check test smoke tf-check helm-check hooks-test plugin evals-test helper-test evals-cluster checker-pilot
 
-check: test smoke tf-check helm-check hooks-test evals-test
+check: test smoke tf-check helm-check hooks-test evals-test helper-test
 
 test:
 	cd app && pytest -q
@@ -35,6 +35,9 @@ plugin:
 
 evals-test:
 	pytest -q evals/tests
+
+helper-test:
+	pytest -q incident-helper/tests
 
 # A throwaway cluster with its own kubeconfig; ~/.kube/config is not touched.
 EVAL_IMAGE := orders-api:4f1c2d9

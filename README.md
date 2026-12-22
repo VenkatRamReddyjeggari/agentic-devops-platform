@@ -183,6 +183,10 @@ See [`docs/demo-walkthrough.md`](docs/demo-walkthrough.md) for a scripted 12-min
 4. **Pre-deploy gate**: `/deploy-check orders-api prod`.
 5. **GitOps** (with AWS): merge → image built and pushed via OIDC → Argo CD deploys it.
 
+### Ask why an app is broken (any Kubernetes cluster)
+The [incident helper](incident-helper/README.md) is a second, smaller plugin. It investigates
+with read-only `kubectl` and proposes a fix for you to run.
+
 ### Install the plugin in another repo
 ```bash
 /plugin marketplace add VenkatRamReddyjeggari/agentic-devops-platform

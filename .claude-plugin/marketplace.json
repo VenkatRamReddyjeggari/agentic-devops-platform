@@ -8,6 +8,11 @@
       "name": "platform-ops",
       "source": "./plugin",
       "description": "Guardrailed platform-engineering agent for AWS/EKS: skills, subagents, commands and hooks."
+    },
+    {
+      "name": "incident-helper",
+      "source": "./incident-helper",
+      "description": "Ask why an app on Kubernetes is broken. Read-only investigation, one proposed fix."
     }
   ]
 }

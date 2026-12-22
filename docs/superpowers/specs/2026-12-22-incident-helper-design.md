@@ -1,7 +1,7 @@
 # Incident helper: short design
 
 **Status:** approach approved 2026-12-22 (normal login). Plan:
-[`../plans/2026-12-22-incident-helper.md`](../plans/2026-12-22-incident-helper.md). Nothing built.
+[`../plans/2026-12-22-incident-helper.md`](../plans/2026-12-22-incident-helper.md). Built; see `incident-helper/`.
 
 ## Why
 
