@@ -26,7 +26,7 @@ OUTPUTS = re.compile(r"(json|yaml|wide|name|jsonpath=.*|custom-columns=.*)", re.
 
 # API group -> the names kubectl accepts for the kinds that may be read. Secrets are not here.
 KINDS = {
-    "": "all pods pod po services service svc endpoints ep events event ev configmaps configmap cm "
+    "": "pods pod po services service svc endpoints ep events event ev configmaps configmap cm "
     "replicationcontrollers replicationcontroller rc persistentvolumeclaims persistentvolumeclaim "
     "pvc nodes node no namespaces namespace ns",
     "apps": "deployments deployment deploy replicasets replicaset rs statefulsets statefulset sts "
@@ -54,7 +54,7 @@ TOOL = {
         "Run one read-only kubectl command on the current cluster. Pass the arguments after "
         '`kubectl` as a list, for example ["get", "pods", "-n", "shop"]. Allowed: get, '
         "describe, logs, top, rollout history, rollout status. Secrets cannot be read. No "
-        "pipes; use --tail, -l or -o jsonpath to narrow output."
+        "pipes and no `all`; name the kinds. Use --tail, -l or -o jsonpath to narrow output."
     ),
     "inputSchema": {
         "type": "object",
@@ -79,6 +79,8 @@ def refusal(args: list[str]) -> str | None:
             continue
         flag, has_value, value = arg.partition("=")
         if arg in ALONE or (flag in ALONE and value in ("true", "false")):
+            continue
+        if arg == "--watch=false" and args[:2] == ["rollout", "status"]:
             continue
         # -ojson and -nshop: a short flag with its value attached
         if not arg.startswith("--") and len(arg) > 2 and arg[:2] in TAKES_VALUE:
@@ -110,7 +112,7 @@ def kind_refusal(verb: str, objects: list[str]) -> str | None:
 def kubectl(args: list[str]) -> subprocess.CompletedProcess[str]:
     # stdin is closed so that a login helper cannot swallow the protocol messages.
     return subprocess.run(
-        ["kubectl", *args], capture_output=True, text=True, timeout=25, check=False,
+        ["kubectl", *args], capture_output=True, encoding="utf-8", errors="replace", timeout=25, check=False,
         stdin=subprocess.DEVNULL,
     )  # fmt: skip
 
@@ -119,15 +121,27 @@ def run(args: list[str]) -> tuple[str, bool]:
     """(output, is_error)"""
     if why := refusal(args):
         return f"Refused: {why}.", True
+    if args[:2] == [
+        "rollout",
+        "status",
+    ]:  # report now; a stuck rollout would never return
+        args = [*args[:2], "--watch=false", *args[2:]]
     try:
         context = kubectl(["config", "current-context"])
         done = kubectl(args)
     except subprocess.TimeoutExpired:
-        return "kubectl timed out after 25 seconds. Is the cluster reachable?", True
+        return (
+            "kubectl did not finish in 25 seconds. Narrow it, or check the cluster.",
+            True,
+        )
     except FileNotFoundError:
         return "kubectl is not installed or not on PATH.", True
+    except (OSError, ValueError) as err:
+        return f"kubectl could not run: {err}", True
     text = (done.stdout + done.stderr).strip() or "(no output)"
-    if len(text) > MAX_OUTPUT:
+    if len(text) > MAX_OUTPUT and args[0] == "logs":  # the newest lines matter most
+        text = "[older lines cut; use --tail or --since]\n" + text[-MAX_OUTPUT:]
+    elif len(text) > MAX_OUTPUT:
         text = text[:MAX_OUTPUT] + "\n[output cut; narrow the command]"
     name = context.stdout.strip() or "unknown"
     return f"context: {name}\n{text}", done.returncode != 0

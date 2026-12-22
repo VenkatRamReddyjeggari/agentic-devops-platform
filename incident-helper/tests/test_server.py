@@ -15,7 +15,7 @@ from server import refusal, reply
         "get pods -n shop -l app=x --sort-by=.metadata.name",
         "get deploy/x svc/x",
         "get pods,svc,cm",
-        "get all -A",
+        "rollout status deploy/x --watch=false",
         "get deployments.apps",
         "get deployments.v1.apps",
         "get applications.argoproj.io -A",
@@ -57,6 +57,8 @@ def test_allows_reading(args):
         "logs secret/x",
         "rollout history secret/x",
         "get somethingnew",
+        "get all",  # the cluster decides what "all" means, custom resources included
+        "get all -o yaml",
         "get pods.example.com",
         "get",
         "describe",
@@ -90,6 +92,8 @@ def test_refuses_secrets_and_unlisted_kinds(args):
         "get pods -ojsonpath-file=/etc/passwd",
         "get pods -w",
         "logs x -f",
+        "get pods --watch=false",
+        "rollout status deploy/x --watch",
         "get -- secrets",
     ],
 )
@@ -153,3 +157,26 @@ def test_bad_input_is_refused_not_fatal():
     assert call([1])["isError"]
     assert "error" in reply({"id": 2, "method": "nope"})
     assert reply({"method": "notifications/initialized"}) is None
+
+
+@pytest.mark.parametrize(
+    "args", [["logs", "x"], ["get", "pods", "a\0b"], ["get", "pods", "a\ud800b"]]
+)
+def test_odd_bytes_never_crash_the_server(tmp_path, monkeypatch, args):
+    fake_kubectl(tmp_path, monkeypatch, "printf 'bad \\377\\376 byte'")
+    assert call(args)["content"][0]["text"]
+
+
+def test_rollout_status_does_not_wait_for_a_stuck_rollout(tmp_path, monkeypatch):
+    fake_kubectl(tmp_path, monkeypatch, 'echo "$@"')
+    text = call(["rollout", "status", "deploy/x"])["content"][0]["text"]
+    assert text.endswith("rollout status --watch=false deploy/x")
+
+
+def test_long_logs_keep_the_newest_lines(tmp_path, monkeypatch):
+    body = 'if [ "$1" = config ]; then echo c; exit; fi\nseq 1 20000; echo NEWEST'
+    fake_kubectl(tmp_path, monkeypatch, body)
+    text = call(["logs", "x"])["content"][0]["text"]
+    assert text.endswith("NEWEST")
+    assert "[older lines cut" in text
+    assert len(text) < 31_000
