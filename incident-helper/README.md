@@ -18,14 +18,17 @@ claude plugin marketplace add VenkatRamReddyjeggari/agentic-devops-platform
 ```
 
 ```bash
-claude plugin install incident-helper@agentic-devops
+claude plugin install k8s@agentic-devops
 ```
 
 Then, inside Claude Code (type the full name):
 
 ```text
-/incident-helper:why orders are failing in the shop namespace
+/k8s:why orders are failing in the shop namespace
 ```
+
+Installed it before as `incident-helper`? Run `claude plugin uninstall incident-helper@agentic-devops`,
+then install it again with the line above.
 
 It uses the cluster `kubectl` points at now. Check the **Cluster** line in the answer.
 

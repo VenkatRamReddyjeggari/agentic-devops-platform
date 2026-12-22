@@ -16,7 +16,7 @@ installed ([how](../README.md)). Your own AI plan or API key pays for the questi
    bash agentic-devops-platform/incident-helper/practice/practice.sh up
    ```
 
-2. Ask the four questions it prints. In Claude Code, start each with `/incident-helper:why`.
+2. Ask the four questions it prints. In Claude Code, start each with `/k8s:why`.
 3. [Fill in the test report](https://github.com/VenkatRamReddyjeggari/agentic-devops-platform/issues/new?template=helper-test-report.yml).
    Check your answers against [ANSWERS.md](ANSWERS.md) first, not before.
 4. Remove the practice cluster:

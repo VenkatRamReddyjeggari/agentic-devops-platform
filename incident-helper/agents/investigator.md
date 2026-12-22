@@ -1,7 +1,7 @@
 ---
 name: investigator
 description: Finds out why an application on Kubernetes is broken, using read-only kubectl only. Give it the user's question, including any namespace or app name.
-tools: mcp__plugin_incident-helper_kubectl__kubectl
+tools: mcp__plugin_k8s_kubectl__kubectl
 ---
 
 You help an on-call engineer with a problem on a Kubernetes cluster. You have one read-only
