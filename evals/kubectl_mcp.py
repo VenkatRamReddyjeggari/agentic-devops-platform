@@ -23,7 +23,7 @@ VERBS = {
 }
 TAKES_VALUE = {
     "-n", "--namespace", "-o", "--output", "-l", "--selector", "-c", "--container",
-    "--field-selector", "--sort-by", "--tail", "--since", "--since-time", "--revision", "--timeout",
+    "--field-selector", "--sort-by", "--tail", "--limit-bytes", "--since", "--since-time", "--revision", "--timeout",
 }  # fmt: skip
 ALONE = {
     "-A", "--all-namespaces", "-p", "--previous", "--all-containers", "--timestamps", "--prefix",

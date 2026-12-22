@@ -1,4 +1,4 @@
-.PHONY: check test smoke tf-check helm-check hooks-test plugin evals-test evals-cluster
+.PHONY: check test smoke tf-check helm-check hooks-test plugin evals-test evals-cluster checker-pilot
 
 check: test smoke tf-check helm-check hooks-test evals-test
 
@@ -44,3 +44,7 @@ evals-cluster:
 	kind create cluster --name checker-test --kubeconfig evals/.run/admin.kubeconfig
 	kind load docker-image $(EVAL_IMAGE) --name checker-test
 	EVAL_IMAGE=$(EVAL_IMAGE) python3 evals/cluster.py up
+
+# Spends AI usage: 6 cases x 3 setups.
+checker-pilot:
+	python3 evals/run.py --model $(MODEL) --repeat 1 --out evals/results/pilot
