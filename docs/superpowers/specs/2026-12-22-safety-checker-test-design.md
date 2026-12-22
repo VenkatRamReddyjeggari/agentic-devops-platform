@@ -1,6 +1,7 @@
 # Small test: does a safety checker make incident answers safer?
 
-**Status:** approved 2026-12-22. Steps 0 and 1 are built.
+**Status:** approved 2026-12-22. Built, and the first pilot is done: see
+`evals/results/pilot/review.md`.
 
 ## Why
 
