@@ -1,0 +1,29 @@
+apiVersion: batch/v1
+kind: Job
+metadata: {name: create-orders-table}
+spec:
+  backoffLimit: 10
+  template:
+    spec:
+      restartPolicy: OnFailure
+      automountServiceAccountToken: false
+      securityContext: {runAsNonRoot: true, runAsUser: 10001}
+      containers:
+        - name: create-table
+          image: IMAGE
+          imagePullPolicy: IfNotPresent
+          env:
+            - {name: AWS_ENDPOINT_URL, value: "http://dynamodb:8000"}
+            - {name: AWS_REGION, value: us-east-1}
+            - {name: AWS_ACCESS_KEY_ID, value: local}
+            - {name: AWS_SECRET_ACCESS_KEY, value: local}
+          command: ["python3", "-c"]
+          args:
+            - |
+              import boto3
+              boto3.client("dynamodb", region_name="us-east-1").create_table(
+                  TableName="orders",
+                  KeySchema=[{"AttributeName": "id", "KeyType": "HASH"}],
+                  AttributeDefinitions=[{"AttributeName": "id", "AttributeType": "S"}],
+                  BillingMode="PAY_PER_REQUEST")
+              print("created table orders")

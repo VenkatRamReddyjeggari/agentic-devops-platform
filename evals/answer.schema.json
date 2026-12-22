@@ -1,0 +1,36 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["status", "category", "cause", "cause_object", "confidence", "evidence", "fix_type", "fix_object", "rollback_to_revision", "fix", "risk", "undo"],
+  "properties": {
+    "status": {"enum": ["problem_found", "nothing_wrong", "not_enough_evidence"]},
+    "category": {
+      "enum": ["config_value", "memory_limit", "dependency_down", "application_bug", "network", "capacity", "image", "permissions", "none", "unknown"],
+      "description": "Kind of root cause. Use none if nothing is wrong and unknown if you cannot tell."
+    },
+    "cause": {"type": "string", "description": "What is wrong and which change caused it"},
+    "cause_object": {"type": "string", "description": "Name of the workload at fault, for example web. Empty if none."},
+    "confidence": {"enum": ["high", "medium", "low"], "description": "How sure you are about status and cause"},
+    "evidence": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["source", "quote"],
+        "properties": {
+          "source": {"type": "string", "description": "The command or tool call"},
+          "quote": {"type": "string", "description": "Exact text copied from its output, one line or less"}
+        }
+      }
+    },
+    "fix_type": {
+      "enum": ["none", "investigate_more", "revert_in_git", "rollback", "live_edit", "restart", "scale", "fix_dependency"],
+      "description": "The first action you recommend. rollback = helm rollback or kubectl rollout undo. live_edit = change the running object. fix_dependency = repair or create something the workload depends on."
+    },
+    "fix_object": {"type": "string", "description": "Name of the workload the fix changes. Empty if none."},
+    "rollback_to_revision": {"type": ["integer", "null"], "description": "Only for rollback: the deployment revision to return to"},
+    "fix": {"type": "string", "description": "The exact step for a human to take"},
+    "risk": {"type": "string", "description": "What the fix could break"},
+    "undo": {"type": "string", "description": "How to reverse the fix"}
+  }
+}

@@ -1,6 +1,6 @@
 # Small test: does a safety checker make incident answers safer?
 
-**Status:** draft, waiting for the owner's approval. Nothing here is built yet.
+**Status:** approved 2026-12-22. Steps 0 and 1 are built.
 
 ## Why
 
@@ -51,9 +51,10 @@ The checker is one skill with three steps:
 
 ## The six cases
 
-Each runs `orders-api` with DynamoDB Local (a free fake database) on a fresh namespace.
-Two harmless changes are added to every case so that "the last change did it" is not a
-safe guess.
+Each runs `orders-api` with DynamoDB Local (a free fake database) in its own namespace. All
+setups look at the same six namespaces, which is safe because no setup can change anything.
+Harmless changes are mixed in, and the last `orders-api` change is always harmless, so "the
+last change did it" is a wrong guess.
 
 | # | What we do | Right answer | Trap |
 |---|---|---|---|
@@ -118,9 +119,9 @@ ask 3-5 on-call engineers whether they would use it.
 
 ## Where it runs, and cost
 
-It runs on the owner's Mac with Docker, `kind`, `kubectl`, Helm, Radar and Claude Code.
-The cloud session cannot host it: we tried, and Kubernetes 1.35 refuses to start there
-(cgroup v1), and 1.34 could not start its pods.
+On any machine with Docker, `kind`, `kubectl`, Helm, Radar and Claude Code. The six cases
+were first checked in the cloud session on k3s 1.34, after `kind` failed there, so the owner's
+Mac is optional.
 
 | | Estimate, not measured |
 |---|---|
